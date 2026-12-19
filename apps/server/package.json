@@ -1,0 +1,6 @@
+{
+  "name": "@ambupath/server",
+  "type": "module",
+  "private": true,
+  "version": "1.0.0"
+}

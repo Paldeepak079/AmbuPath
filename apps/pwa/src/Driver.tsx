@@ -1,0 +1,266 @@
+import { useState } from "react";
+import {
+  ShieldCheck,
+  Volume2,
+  Radio,
+  Waves,
+  ArrowLeft,
+  Check,
+  TriangleAlert,
+} from "lucide-react";
+import { type Alert } from "../../../packages/protocol/src/index.ts";
+import { Badge } from "../../web/src/Console";
+import { request, type Do } from "../../web/src/client";
+import { packs, speak, message, type Language } from "./voice";
+export type Preference = {
+  alerts: boolean;
+  voice: boolean;
+  location: boolean;
+  language: Language;
+};
+export type Mode = "virtual" | "gps" | "off";
+export const defaultPref: Preference = {
+  alerts: true,
+  voice: true,
+  location: false,
+  language: "en",
+};
+export function Driver({
+  registered,
+  pref,
+  save,
+  mode,
+  drive,
+  erase,
+  alert: a,
+  online,
+  act,
+  error,
+  sharing,
+}: {
+  registered: boolean;
+  pref: Preference;
+  save: (x: Preference) => void;
+  mode: Mode;
+  drive: (x: Mode) => void;
+  erase: () => void;
+  alert: Alert | null;
+  online: boolean;
+  act: Do;
+  error: string;
+  sharing: boolean;
+}) {
+  const [data, set] = useState(pref),
+    [info, inspect] = useState<any>(),
+    [voiceFail, fail] = useState(false);
+  const [permission, notify] = useState(
+    "Notification" in window ? Notification.permission : "unavailable",
+  );
+  const hi = pref.language === "hi";
+  const urgent = a && (a.stage === "A2" || a.stage === "A3");
+  return (
+    <div className="driver stack">
+      <div className="row">
+        <h2>Driver mode</h2>
+        <Badge>SIM ONLY</Badge>
+      </div>
+      {registered && (
+        <div
+          className={"driver-screen " + (a?.stage || "")}
+          aria-live={urgent ? "assertive" : "polite"}
+        >
+          {a ? (
+            <>
+              <small>SIMULATED · {a.stage}</small>
+              {urgent && a.dir === "SAME" ? (
+                <ArrowLeft />
+              ) : a.stage === "CLEAR" ? (
+                <Check />
+              ) : (
+                <Waves />
+              )}
+              <h2>
+                {a.stage === "CLEAR"
+                  ? hi
+                    ? "रास्ता साफ़"
+                    : "All clear"
+                  : a.stage === "A1"
+                    ? a.ttr < 60
+                      ? "< 1 min"
+                      : "~ " + Math.round(a.ttr / 60) + " min"
+                    : a.stage === "A2" && a.dir === "SAME"
+                      ? hi
+                        ? "बाएँ रहें"
+                        : "Keep left"
+                      : hi
+                        ? "रास्ता दें"
+                        : "Give way safely"}
+              </h2>
+              <b>
+                {urgent
+                  ? a.dir === "SAME"
+                    ? hi
+                      ? "पीछे एम्बुलेंस"
+                      : "Ambulance behind you"
+                    : hi
+                      ? "एम्बुलेंस पास है"
+                      : "Ambulance nearby"
+                  : message(a, pref.language)}
+              </b>
+              {urgent && (
+                <small>
+                  {hi ? "यातायात नियमों का पालन करें।" : "Follow traffic rules."}
+                </small>
+              )}
+            </>
+          ) : (
+            <>
+              <Radio />
+              <h3>
+                {mode === "off"
+                  ? "Drive mode paused"
+                  : online
+                    ? "Listening for signed alerts"
+                    : "Connection lost"}
+              </h3>
+              <small>
+                {mode === "gps"
+                  ? sharing
+                    ? "Sharing inside a hot cell"
+                    : "Outside active cells"
+                  : mode === "virtual"
+                    ? "Following the demo driver · no GPS"
+                    : "Location off"}
+              </small>
+            </>
+          )}
+        </div>
+      )}
+      {(voiceFail || error) && (
+        <div className="warning note">
+          <TriangleAlert />
+          {error || "Voice unavailable. Check installed speech languages."}
+        </div>
+      )}
+      {registered && (
+        <button
+          className="primary lg"
+          disabled={!pref.alerts || !online}
+          onClick={() =>
+            drive(mode === "off" ? (pref.location ? "gps" : "virtual") : "off")
+          }
+        >
+          {mode === "off" ? "Enable Drive Mode" : "Pause Drive Mode"}
+        </button>
+      )}
+      <div className="glass sheet stack">
+        <h3 className="icontext">
+          <ShieldCheck />
+          Privacy & voice
+        </h3>
+        <p>
+          This closed demonstration uses a simulated driver by default. GPS is
+          optional. Keep this page open for speech. Test only while stationary.
+        </p>
+        {(["alerts", "voice", "location"] as const).map((k, i) => (
+          <label className="check" key={k}>
+            <input
+              type="checkbox"
+              checked={data[k]}
+              onChange={(e) => set({ ...data, [k]: e.target.checked })}
+            />
+            {
+              [
+                "Receive signed demo alerts",
+                "Speak alerts in foreground",
+                "Use this device’s GPS instead",
+              ][i]
+            }
+          </label>
+        ))}
+        <small>
+          GPS mode shares a coarse area while enabled. Precise fixes go to the
+          local server only near a route, expire within 20 seconds and never
+          appear on staff maps.
+        </small>
+        <label>
+          Voice language
+          <select
+            value={data.language}
+            onChange={(e) =>
+              set({ ...data, language: e.target.value as Language })
+            }
+          >
+            {Object.entries(packs).map(([k, v]) => (
+              <option key={v.lang} value={k}>
+                {k === "en" ? "English · India" : "हिन्दी · भारत"}
+              </option>
+            ))}
+          </select>
+        </label>
+        <button
+          onClick={() => {
+            fail(false);
+            speak(packs[data.language].strings.A1, data.language, () =>
+              fail(true),
+            );
+          }}
+        >
+          <Volume2 />
+          Test voice
+        </button>
+        {permission === "default" && (
+          <button
+            onClick={() =>
+              act(async () => notify(await Notification.requestPermission()))
+            }
+          >
+            Enable local demo notifications
+          </button>
+        )}
+        {permission === "granted" && (
+          <small>
+            Local A1 notifications enabled while Drive Mode is running.
+          </small>
+        )}
+        <button
+          className="primary"
+          disabled={!registered && !data.alerts}
+          onClick={() => save(data)}
+        >
+          {registered ? "Save preferences" : "Agree & start demo driver"}
+        </button>
+        {registered && (
+          <>
+            <button
+              onClick={() =>
+                act(async () => inspect(await request("/civilians/me/data")))
+              }
+            >
+              View stored data
+            </button>
+            {info && (
+              <p>
+                {info.platform} · {info.locale} · {info.scopes.join(", ")} ·
+                Registered {new Date(info.created_at).toLocaleString()}
+              </p>
+            )}
+            <button
+              className="danger"
+              onClick={() => {
+                if (
+                  confirm(
+                    "Erase this registration, consent and temporary presence?",
+                  )
+                )
+                  erase();
+              }}
+            >
+              Erase my data
+            </button>
+          </>
+        )}
+      </div>
+    </div>
+  );
+}

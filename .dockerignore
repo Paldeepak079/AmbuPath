@@ -1,0 +1,10 @@
+node_modules
+.git
+.env*
+.artifacts
+.data
+**/dist
+output
+test-results
+**/*.log
+**/__pycache__

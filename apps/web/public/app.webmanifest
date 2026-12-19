@@ -1,0 +1,41 @@
+{
+  "name": "AmbuPath · New Delhi simulation",
+  "short_name": "AmbuPath",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "theme_color": "#0b1424",
+  "background_color": "#0b1424",
+  "icons": [
+    {
+      "src": "/icon-192.png",
+      "type": "image/png",
+      "sizes": "192x192",
+      "purpose": "any"
+    },
+    {
+      "src": "/icon-512.png",
+      "type": "image/png",
+      "sizes": "512x512",
+      "purpose": "any"
+    }
+  ],
+  "shortcuts": [
+    {
+      "name": "Ambulance",
+      "url": "/?view=crew"
+    },
+    {
+      "name": "Driver",
+      "url": "/?view=driver"
+    },
+    {
+      "name": "Hospital",
+      "url": "/?view=hospital1"
+    },
+    {
+      "name": "Dispatch",
+      "url": "/?view=dispatch"
+    }
+  ]
+}

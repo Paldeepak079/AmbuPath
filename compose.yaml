@@ -1,0 +1,65 @@
+name: ambupath
+services:
+  postgres:
+    image: postgis/postgis:16-3.5
+    environment:
+      POSTGRES_USER: ambupath
+      POSTGRES_DB: ambupath
+      POSTGRES_PASSWORD: ${DB_PASSWORD:-ambupath_local}
+    ports: ["127.0.0.1:${DB_PORT:-55432}:5432"]
+    volumes: ["pg:/var/lib/postgresql/data"]
+    healthcheck:
+      test: ["CMD-SHELL","pg_isready -U ambupath"]
+      interval: 3s
+      timeout: 3s
+      retries: 30
+  redis:
+    image: redis:7-alpine
+    command: ["redis-server","--save","","--appendonly","no"]
+    ports: ["127.0.0.1:${REDIS_PORT:-56379}:6379"]
+    healthcheck:
+      test: ["CMD","redis-cli","ping"]
+      interval: 3s
+      timeout: 2s
+      retries: 20
+  osrm:
+    image: osrm/osrm-backend:v5.25.0
+    volumes:
+      - ./infra/osrm:/input:ro
+      - roads:/data
+    entrypoint: ["/bin/sh", "-ec"]
+    command:
+      - |
+        cd /data
+        if ! cmp -s /input/delhi.osm.pbf ready.pbf; then
+          cp /input/delhi.osm.pbf delhi.osm.pbf
+          osrm-extract -t 2 -p /opt/car.lua delhi.osm.pbf
+          osrm-partition -t 2 delhi.osrm
+          osrm-customize -t 2 delhi.osrm
+          cp delhi.osm.pbf ready.pbf
+        fi
+        exec osrm-routed --algorithm mld -t 2 delhi.osrm
+    ports: ["127.0.0.1:${OSRM_PORT:-55000}:5000"]
+  app:
+    build: .
+    depends_on:
+      postgres: {condition: service_healthy}
+      redis: {condition: service_healthy}
+      osrm: {condition: service_started}
+    ports: ["127.0.0.1:${WEB_PORT:-4173}:4173"]
+    environment:
+      PGHOST: postgres
+      PGUSER: ambupath
+      PGPASSWORD: ${DB_PASSWORD:-ambupath_local}
+      PGDATABASE: ambupath
+      PGPORT: "5432"
+      REDIS_URL: redis://redis:6379
+      OSRM_URL: http://osrm:5000
+      HOST: 0.0.0.0
+      DEMO_MODE: "true"
+    volumes: ["${AP_KEYS:-keys}:/app/.data"]
+    restart: on-failure:3
+volumes:
+  pg: {}
+  roads: {}
+  keys: {}
