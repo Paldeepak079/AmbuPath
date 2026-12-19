@@ -1,4 +1,5 @@
 import {
+  alertMsgKey,
   defaults,
   type Alert,
   type Direction,
@@ -56,6 +57,7 @@ export type Input = {
   divided?: boolean;
   confidence?: number;
   accuracy?: number;
+  provenance?: "LIVE" | "SIMULATED";
 };
 export function decide(previous: Encounter, input: Input) {
   const e = { ...previous },
@@ -75,6 +77,7 @@ export function decide(previous: Encounter, input: Input) {
     divided,
     confidence = 1,
     accuracy = 4,
+    provenance = "SIMULATED",
   } = input;
   const ttr = reach(gap, v, u),
     eta = input.eta ?? ttr;
@@ -89,7 +92,8 @@ export function decide(previous: Encounter, input: Input) {
       encounter: e.entry,
       degraded: !reliable,
       cfg: cfg.version,
-      provenance: "SIMULATED",
+      msgKey: alertMsgKey(stage, dir),
+      provenance,
     });
   }
   const allowed =

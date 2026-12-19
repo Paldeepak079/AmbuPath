@@ -24,6 +24,7 @@ import {
   neighbours,
   bbox,
   hotCells,
+  hotCellsForRoutes,
   position,
   timeAt,
   routeAtTime,
@@ -175,15 +176,32 @@ describe("road geometry and geohash", () => {
         },
       ),
     ));
-  test("hot cell coverage and posterior", () => {
+  test("hot cell coverage, multi-branch posteriors and high-latitude neighbours", () => {
     const cells = hotCells(testRoute, 0, 4200, 10);
     expect(cells[hash(points[0])]).toBe(1);
     expect(cells[hash(points[1])]).toBe(5);
     const other = {
       ...testRoute,
-      points: points.map(([x, y]) => [x + 0.01, y] as Point),
+      points: points.map(([x, y]) => [x + 0.05, y] as Point),
     };
     expect(posterior([other, testRoute], points)[0]).toBeLessThan(0.1);
+    const multiIncluded = hotCellsForRoutes([testRoute, other], [0.6, 0.4], 0, 1000, 10);
+    expect(multiIncluded[hash(other.points[0])]).toBeDefined();
+    const multiExcluded = hotCellsForRoutes([testRoute, other], [0.85, 0.15], 0, 1000, 10);
+    expect(multiExcluded[hash(other.points[0])]).toBeUndefined();
+    const london: Route = {
+      ...testRoute,
+      points: [
+        [-0.1276, 51.5072],
+        [-0.118, 51.515],
+      ],
+      distances: [0, 1100],
+      times: [0, 100],
+      duration: 100,
+    };
+    const lonCells = hotCells(london, 0, 1100, 10);
+    for (const n of neighbours(hash(london.points[0])))
+      expect(lonCells[n]).toBeDefined();
   });
 });
 describe("hospital matching", () => {
@@ -230,6 +248,29 @@ describe("hospital matching", () => {
       Date.now(),
     );
     expect(rs.every((r) => r.excluded.length && r.warnings.length)).toBe(true);
+    expect(rs[0].warnings[0]).toContain("unverified");
+    expect(rs[0].components[3]).toBe(0);
+    const perComplaint = rank(
+      {
+        complaint: "TRAUMA",
+        category: "IMMEDIATE",
+        age: "ADULT",
+        sex: "U",
+        flags: [],
+      },
+      [
+        {
+          ...hospitals[0],
+          divert: false,
+          diversionByComplaint: { TRAUMA: true },
+          updated: Date.now(),
+        },
+      ],
+      { [hospitals[0].id]: 100 },
+      [],
+      Date.now(),
+    );
+    expect(perComplaint[0].excluded).toContain("On TRAUMA diversion");
   });
 });
 describe("seeded models", () => {
@@ -275,11 +316,13 @@ describe("seeded models", () => {
   );
   test("two independent seeds differ", () =>
     expect(random(11)()).not.toBe(random(12)()));
-  test("voice packs cover each direction", () => {
+  test("voice packs cover each direction and convoy collapse", () => {
     for (const dir of ["SAME", "CROSS", "ONCOMING"] as const) {
       const a = run({ dir }).events.find((a) => a.stage === "A2")!;
       expect(message(a, "hi")).toBe(packs.hi.strings[dir]);
       expect(message(a, "en")).toBe(packs.en.strings[dir]);
+      expect(message({ ...a, convoyCount: 2 }, "en")).toContain("2 ambulances");
+      expect(message({ ...a, convoyCount: 2 }, "hi")).toContain("2 एम्बुलेंस");
     }
   });
 });

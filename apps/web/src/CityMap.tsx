@@ -14,7 +14,7 @@ import {
 import { renderToStaticMarkup } from "react-dom/server";
 import {
   bbox,
-  hotCells,
+  hotCellsForRoutes,
   length,
   position,
   slice,
@@ -197,6 +197,10 @@ export function CityMap({
     [pitch, setPitch] = useState(37),
     [tracking, follow] = useState(false);
   const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const hospitalsRef = useRef<Hospital[]>(hospitals);
+  hospitalsRef.current = hospitals;
+  const selectHospitalRef = useRef(selectHospital);
+  selectHospitalRef.current = selectHospital;
   const second = useRef<maplibre.Marker | null>(null);
   const mref = useRef<maplibre.Marker | null>(null),
     s = t?.s ?? 0,
@@ -245,6 +249,86 @@ export function CityMap({
       });
       for (const id of ["planned", "done", "near", "advance"])
         m.addSource(id, { type: "geojson", data: data() });
+      m.addSource("hospitals", {
+        type: "geojson",
+        data: data(),
+        cluster: true,
+        clusterMaxZoom: 14,
+        clusterRadius: 36,
+      });
+      m.addLayer({
+        id: "hospitals-cluster",
+        source: "hospitals",
+        type: "circle",
+        filter: ["has", "point_count"],
+        paint: {
+          "circle-color": light ? "#1f54ba" : "#3a78ff",
+          "circle-radius": ["step", ["get", "point_count"], 12, 10, 15, 30, 19],
+          "circle-stroke-width": 2,
+          "circle-stroke-color": "#ffffff",
+          "circle-opacity": 0.9,
+        },
+      });
+      m.addLayer({
+        id: "hospitals-point",
+        source: "hospitals",
+        type: "circle",
+        filter: ["!", ["has", "point_count"]],
+        paint: {
+          "circle-color": [
+            "case",
+            ["==", ["get", "divert"], true],
+            "#d81f36",
+            [">", ["get", "updated"], 0],
+            "#0f9e65",
+            "#5a7396",
+          ],
+          "circle-radius": 7,
+          "circle-stroke-width": 2,
+          "circle-stroke-color": "#ffffff",
+        },
+      });
+      m.on("click", "hospitals-cluster", (e) => {
+        const feat = e.features?.[0];
+        if (!feat) return;
+        const clusterId = feat.properties?.cluster_id;
+        const src = m.getSource("hospitals") as GeoJSONSource;
+        void src
+          .getClusterExpansionZoom(clusterId)
+          .then((zoom) =>
+            m.easeTo({
+              center: (
+                feat.geometry as {
+                  type: "Point";
+                  coordinates: [number, number];
+                }
+              ).coordinates,
+              zoom,
+            }),
+          )
+          .catch(() => {});
+      });
+      m.on("click", "hospitals-point", (e) => {
+        const id = e.features?.[0]?.properties?.id;
+        const h = hospitalsRef.current.find((x) => x.id === id);
+        if (!h) return;
+        if (selectHospitalRef.current) selectHospitalRef.current(h);
+        else
+          new maplibre.Popup({ offset: 12 })
+            .setLngLat(h.point)
+            .setText(
+              `${h.name} · ${h.updated > 0 ? h.available + " ED bays" : "Capacity unverified"} · ${h.provenance}`,
+            )
+            .addTo(m);
+      });
+      for (const lyr of ["hospitals-cluster", "hospitals-point"]) {
+        m.on("mouseenter", lyr, () => {
+          m.getCanvas().style.cursor = "pointer";
+        });
+        m.on("mouseleave", lyr, () => {
+          m.getCanvas().style.cursor = "";
+        });
+      }
       for (const [id, source, w, color, opacity] of [
         ["glow", "planned", 16, "#3676ff", 0.23],
         ["case", "planned", 8, light ? "#ffffff" : "#142454", 0.95],
@@ -302,7 +386,7 @@ export function CityMap({
     const el = document.createElement("div");
     el.className = "van";
     el.innerHTML = van;
-    el.title = unit || "Simulated ambulance";
+    el.title = unit || "Active unit";
     const marker = new maplibre.Marker({ element: el })
       .setLngLat(position(route, s))
       .addTo(m);
@@ -335,27 +419,24 @@ export function CityMap({
   }, [ready, routeKey, t?.id]);
   useEffect(() => {
     const m = map.current;
-    if (!ready || !m || !hosp) return;
-    const markers = hospitals.map((h) => {
-      const el = document.createElement("button");
-      el.className = "hospital-pin";
-      el.textContent = "+";
-      el.title = h.name + " · " + h.available + " ED bays · simulated";
-      el.setAttribute("aria-label", el.title);
-      el.onclick = () => {
-        if (selectHospital) selectHospital(h);
-        else
-          new maplibre.Popup({ offset: 15 })
-            .setLngLat(h.point)
-            .setText(el.title)
-            .addTo(m);
-      };
-      return new maplibre.Marker({ element: el }).setLngLat(h.point).addTo(m);
-    });
-    return () => {
-      markers.forEach((x) => x.remove());
-    };
-  }, [ready, hosp, JSON.stringify(hospitals)]);
+    if (!ready || !m || !m.getSource("hospitals")) return;
+    const src = m.getSource("hospitals") as GeoJSONSource;
+    src.setData(
+      data(
+        hosp
+          ? hospitals.map((h) => ({
+              type: "Feature",
+              properties: {
+                id: h.id,
+                divert: h.divert,
+                updated: h.updated,
+              },
+              geometry: { type: "Point", coordinates: h.point },
+            }))
+          : [],
+      ),
+    );
+  }, [ready, hosp, hospitals]);
   useEffect(() => {
     const m = map.current;
     if (!m || !ready || !m.getSource("done")) return;
@@ -382,9 +463,15 @@ export function CityMap({
     set(
       "hot",
       cells && active
-        ? Object.keys(hotCells(route, s, s + 420 * t.v, t.v)).map((h) =>
-            feature([bbox(h)], "Polygon"),
-          )
+        ? Object.keys(
+            hotCellsForRoutes(
+              t.options.length ? t.options : [route],
+              t.posteriors.length ? t.posteriors : [1],
+              s,
+              s + 420 * Math.max(1, t.v),
+              t.v,
+            ),
+          ).map((h) => feature([bbox(h)], "Polygon"))
         : [],
     );
     if (tracking)

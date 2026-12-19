@@ -1,18 +1,28 @@
-import { call, signin } from "./journey.ts";
+import { call, signin, signinFull } from "./journey.ts";
 import { strict as assert } from "node:assert";
-
 import { Client } from "pg";
 import { createClient } from "redis";
+import { createHmac } from "node:crypto";
 import { hash, position, length } from "../packages/core/src/geo.ts";
 import { type Trip } from "../packages/protocol/src/index.ts";
 import { setTimeout as sleep } from "node:timers/promises";
+
 const host = process.env.BASE_URL || "http://127.0.0.1:4173";
-const token = await signin("admin"),
-  supervisor = await signin("supervisor"),
-  auditor = await signin("audit");
+const adminSession = await signinFull("admin");
+const token = adminSession.token;
+const supervisor = await signin("supervisor");
+const auditor = await signin("audit");
+
+// RBAC & bounds checks
 await call("/audit", supervisor, undefined, "GET", 403);
 await call("/sim/runs", supervisor, {}, "POST", 403);
 await call("/sim/runs", auditor, {}, "POST", 403);
+await call("/anomalies", auditor, undefined, "GET", 200);
+const metricsRes = await fetch(host + "/api/v1/metrics", {
+  headers: { Authorization: "Bearer " + auditor },
+});
+assert.equal(metricsRes.status, 200);
+assert.ok((await metricsRes.text()).includes("ambupath_active_incidents"));
 await call(
   "/config/corridor",
   token,
@@ -22,7 +32,25 @@ await call(
 );
 const before = await call("/audit/verify", auditor);
 assert.equal(before.valid, true);
-const attempt = await call("/sim/runs", token, { scenario: 1 });
+
+// Refresh-token rotation + reuse detection
+if (adminSession.refresh_token) {
+  const rotated = await call("/auth/refresh", "", {
+    refresh_token: adminSession.refresh_token,
+  });
+  assert.ok(rotated.refresh_token && rotated.token);
+  await call(
+    "/auth/refresh",
+    "",
+    { refresh_token: adminSession.refresh_token },
+    "POST",
+    401,
+  );
+}
+
+// Re-login after reuse test revoked the family
+const adminToken = await signin("admin");
+const attempt = await call("/sim/runs", adminToken, { scenario: 1 });
 await call(
   "/sim/runs/" + attempt.id + "/control",
   supervisor,
@@ -30,19 +58,59 @@ await call(
   "POST",
   403,
 );
-await call("/sim/runs/" + attempt.id + "/control", token, { action: "reset" });
+await call("/sim/runs/" + attempt.id + "/control", adminToken, {
+  action: "reset",
+});
+
+// HMAC webhook negative test
+const badHook = await fetch(host + "/webhooks/sms/inbound", {
+  method: "POST",
+  headers: {
+    "Content-Type": "application/json",
+    "X-AmbuPath-Timestamp": String(Date.now()),
+    "X-AmbuPath-Signature": "00".repeat(32),
+  },
+  body: JSON.stringify({ message: "ACK 1234", gateway: "AGGREGATOR" }),
+});
+assert.equal(badHook.status, 401);
+
+if (process.env.SMS_WEBHOOK_SECRET) {
+  const body = JSON.stringify({ message: "ACK 0000", gateway: "AGGREGATOR" });
+  const ts = String(Date.now());
+  const sig = createHmac("sha256", process.env.SMS_WEBHOOK_SECRET)
+    .update(`${ts}.${body}`)
+    .digest("hex");
+  const signedHook = await fetch(host + "/webhooks/sms/inbound", {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      "X-AmbuPath-Timestamp": ts,
+      "X-AmbuPath-Signature": sig,
+    },
+    body,
+  });
+  assert.equal(signedHook.status, 404); // valid HMAC, unknown code
+}
+
+// Malformed Origin header must return 403 (not 500)
+const badOrigin = await fetch(host + "/api/v1/health", {
+  headers: { Origin: "not-a-valid-url" },
+});
+assert.equal(badOrigin.status, 403);
+
 const db = new Client({
   host: "127.0.0.1",
   port: Number(process.env.PGPORT || 55432),
-  user: "ambupath",
+  user: process.env.PGUSER || "ambupath",
   password: process.env.PGPASSWORD || "ambupath_local",
-  database: "ambupath",
+  database: process.env.PGDATABASE || "ambupath",
 });
 const redis = createClient({
   url: process.env.REDIS_URL || "redis://127.0.0.1:56379",
 });
 await db.connect();
 await redis.connect();
+
 const civil = await call("/civilians/register", "", {
   alerts: true,
   voice: false,
@@ -50,7 +118,7 @@ const civil = await call("/civilians/register", "", {
   language: "en",
 });
 const pidKey = "pid:" + civil.me.id;
-const sim = await call("/sim/runs", token, { scenario: 7, seed: 22 });
+const sim = await call("/sim/runs", adminToken, { scenario: 7, seed: 22 });
 const ws = new WebSocket(host.replace(/^http/, "ws") + "/ws/v1");
 const send = (obj: object) => ws.send(JSON.stringify(obj));
 const waitFor = async (fn: () => Promise<unknown>, s = 15) => {
@@ -61,9 +129,13 @@ const waitFor = async (fn: () => Promise<unknown>, s = 15) => {
   throw Error("Timed out");
 };
 let snapshot = false;
+let closedDuringConsent = false;
 ws.addEventListener("open", () => send({ type: "auth", token: civil.token }));
 ws.addEventListener("message", (raw) => {
   if (JSON.parse(raw.data).type === "snapshot") snapshot = true;
+});
+ws.addEventListener("close", () => {
+  closedDuringConsent = true;
 });
 const heartbeat = setInterval(() => {
   if (ws.readyState === 1) send({ type: "ping" });
@@ -83,7 +155,8 @@ try {
   };
   await sample([0, 0]);
   assert.equal(await redis.exists(pidKey), 0);
-  const trip = async () => (await call("/incidents/" + sim.id, token)) as Trip;
+  const trip = async () =>
+    (await call("/incidents/" + sim.id, adminToken)) as Trip;
   await waitFor(async () => (await trip()).phase === "EN_ROUTE_SCENE");
   const t = await trip();
   const p = position(t.route, Math.min(length(t.route) - 200, t.s + 900));
@@ -94,17 +167,24 @@ try {
   assert.ok(ttl > 0 && ttl <= 20);
   const own = await call("/civilians/me/data", civil.token);
   assert.ok(own.scopes.includes("location"));
+  // Consent update must purge presence WITHOUT forcibly dropping the WebSocket.
+  closedDuringConsent = false;
   await call(
     "/civilians/me/consent",
     civil.token,
     { alerts: false, voice: false, location: false, language: "hi" },
     "PUT",
   );
+  await sleep(300);
+  assert.equal(closedDuringConsent, false);
   assert.equal(await redis.exists("presence:" + pid), 0);
+
+  // Privacy schema check: no durable coordinate columns on civilian/alert tables
   const tables = await db.query(
-    "SELECT table_name,column_name FROM information_schema.columns WHERE table_name IN ('civilian_devices','consents','alert_events') AND column_name IN ('lat','lon','geom','coordinates','location')",
+    "SELECT table_name,column_name FROM information_schema.columns WHERE table_name IN ('civilian_devices','consents','alert_events','alert_receipts') AND column_name IN ('lat','lon','geom','coordinates','location')",
   );
   assert.equal(tables.rows.length, 0);
+
   await waitFor(async () => {
     const a = await trip();
     return a.degraded && a.sms > 0;
@@ -115,6 +195,8 @@ try {
   );
   assert.equal(sms.rows[0].signature_valid, true);
   assert.equal(sms.rows[0].gateway, "SIMULATED");
+
+  // Delete civilian data -> 204 and token revoked
   await call("/civilians/me", civil.token, undefined, "DELETE", 204);
   await call("/civilians/me/data", civil.token, undefined, "GET", 401);
   assert.equal(
@@ -126,12 +208,14 @@ try {
     0,
   );
   console.log(
-    "Passed · RBAC, audit, bounds, hot-cell gating, TTL, consent withdrawal, erasure, verified SMS, recovery",
+    "Passed · RBAC, refresh rotation/reuse, HMAC webhook, origin check, hot-cell gating, TTL, consent WS persistence, erasure, SMS, recovery",
   );
 } finally {
   clearInterval(heartbeat);
   ws.close();
-  await call("/sim/runs/" + sim.id + "/control", token, { action: "reset" });
+  await call("/sim/runs/" + sim.id + "/control", adminToken, {
+    action: "reset",
+  });
   await redis.quit();
   await db.end();
 }

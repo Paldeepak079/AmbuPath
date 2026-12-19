@@ -102,14 +102,34 @@ export function bbox(s: string): Point[] {
 }
 export function hotCells(r: Route, start: number, end: number, v: number) {
   const cells: Record<string, 1 | 2 | 5> = {};
-  for (let d = start; d < Math.min(end, length(r)) + 100; d += 100) {
-    const [x, y] = position(r, d);
-    for (const dx of [-0.00155, 0, 0.00155])
-      for (const dy of [-0.00136, 0, 0.00136]) {
-        const h = hash([x + dx, y + dy]);
-        const t = (d - start) / Math.max(1, v);
-        cells[h] ??= t < 60 ? 1 : t <= 180 ? 2 : 5;
-      }
+  const finish = Math.min(end, length(r));
+  for (let d = Math.max(0, start); d <= finish + 100; d += 100) {
+    const p = position(r, Math.min(d, length(r)));
+    const center = hash(p, 6);
+    const t = Math.max(0, d - start) / Math.max(1, v);
+    const tier: 1 | 2 | 5 = t < 60 ? 1 : t <= 180 ? 2 : 5;
+    for (const h of neighbours(center)) {
+      if (!cells[h] || tier < cells[h]) cells[h] = tier;
+    }
   }
   return cells;
+}
+
+export function hotCellsForRoutes(
+  routes: Route[],
+  posteriors: number[],
+  start: number,
+  end: number,
+  v: number,
+  threshold = 0.3,
+) {
+  const merged: Record<string, 1 | 2 | 5> = {};
+  routes.forEach((r, i) => {
+    if (i > 0 && (posteriors[i] ?? 0) < threshold) return;
+    const part = hotCells(r, i === 0 ? start : 0, i === 0 ? end : Math.min(length(r), end), v);
+    for (const [h, tier] of Object.entries(part) as [string, 1 | 2 | 5][]) {
+      if (!merged[h] || tier < merged[h]) merged[h] = tier;
+    }
+  });
+  return merged;
 }

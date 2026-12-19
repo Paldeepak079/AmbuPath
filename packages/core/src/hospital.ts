@@ -40,23 +40,37 @@ export function rank(
   }[triage.category];
   const result: Rank[] = hospitals.map((h) => {
     const eta = times[h.id],
-      age = Math.max(0, (now - h.updated) / 60000);
+      unverified = h.updated <= 0,
+      age = unverified ? Infinity : Math.max(0, (now - h.updated) / 60000);
+    const complaintDivert =
+      !!h.diversionByComplaint?.[triage.complaint] ||
+      !!h.diversionByComplaint?.all;
     const excluded = req
       .filter((c) => !h.caps.includes(c))
       .map((c) => "Missing " + c);
     if (!Number.isFinite(eta)) excluded.push("No route");
-    if (h.divert) excluded.push("On diversion");
+    if (h.divert || complaintDivert)
+      excluded.push(
+        complaintDivert && !h.divert
+          ? `On ${triage.complaint} diversion`
+          : "On diversion",
+      );
     if (!h.available) excluded.push("No ED bays");
     if (req.includes("ICU") && !h.icu) excluded.push("No ICU beds");
     if (req.includes("VENTILATOR") && !h.vents) excluded.push("No ventilators");
+    if (req.includes("NICU") && h.nicu === 0) excluded.push("No NICU beds");
     if (declined.includes(h.id)) excluded.push("Declined");
+    const capFactors = [Math.min(1, h.available / Math.max(1, h.total * 0.5))];
+    if (req.includes("ICU") || preferred.includes("ICU"))
+      capFactors.push(Math.min(1, h.icu / 4));
+    if (req.includes("VENTILATOR")) capFactors.push(Math.min(1, h.vents / 2));
     const components = [
       Math.exp(-eta / 600),
-      Math.min(1, h.available / Math.max(1, h.total * 0.5)),
+      capFactors.reduce((a, b) => a + b, 0) / capFactors.length,
       preferred.length
         ? preferred.filter((c) => h.caps.includes(c)).length / preferred.length
         : 1,
-      clamp((120 - age) / 105, 0, 1),
+      unverified ? 0 : clamp((120 - age) / 105, 0, 1),
     ];
     return {
       id: h.id,
@@ -67,8 +81,11 @@ export function rank(
         ...req.filter((c) => h.caps.includes(c)),
         h.available + "/" + h.total + " ED bays",
       ],
-      warnings:
-        age > 15 ? ["Capacity updated " + Math.floor(age) + " min ago"] : [],
+      warnings: unverified
+        ? ["Capacity unverified · confirm by phone or hospital portal"]
+        : age > 15
+          ? ["Capacity updated " + Math.floor(age) + " min ago"]
+          : [],
       excluded,
     };
   });

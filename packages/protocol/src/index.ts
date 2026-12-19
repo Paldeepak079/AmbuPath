@@ -1,4 +1,5 @@
 import { z } from "zod";
+
 export const roles = [
   "ADMIN",
   "SIM_OPERATOR",
@@ -10,6 +11,7 @@ export const roles = [
   "CIVILIAN_DEVICE",
 ] as const;
 export type Role = (typeof roles)[number];
+
 export const complaints = [
   "TRAUMA",
   "CARDIAC",
@@ -21,6 +23,8 @@ export const complaints = [
   "POISONING",
   "GENERAL_MEDICAL",
 ] as const;
+export type Complaint = (typeof complaints)[number];
+
 export const triage = z.strictObject({
   complaint: z.enum(complaints),
   category: z.enum(["IMMEDIATE", "URGENT", "DELAYED"]),
@@ -47,14 +51,19 @@ export const triage = z.strictObject({
       gcs: z.int().min(3).max(15).optional(),
     })
     .optional(),
+  notes: z.string().max(500).optional(),
 });
 export type Triage = z.infer<typeof triage>;
+
 export const provenance = z.enum(["LIVE", "SIMULATED", "STUBBED"]);
+export type Provenance = z.infer<typeof provenance>;
+
 export const point = z.tuple([
   z.number().min(-180).max(180),
   z.number().min(-90).max(90),
 ]);
 export type Point = z.infer<typeof point>;
+
 export const fix = z.strictObject({
   point,
   speed: z.number().min(0).max(75),
@@ -62,6 +71,41 @@ export const fix = z.strictObject({
   accuracy: z.number().min(0).max(10000),
   ts: z.int(),
 });
+export type Fix = z.infer<typeof fix>;
+
+export const ambStatusSchema = z.strictObject({
+  status: z.enum(["ONLINE", "DEGRADED", "OFFLINE"]),
+  connectivity: z.enum(["WS", "SMS", "NONE"]).optional(),
+});
+
+export const civReceiptSchema = z.strictObject({
+  alert_jti: z.string().min(8).max(120),
+  leg: z.string().max(120).optional(),
+  displayed_at: z.string().max(40).optional(),
+  spoken: z.boolean().default(false),
+  rejected: z.boolean().default(false),
+});
+
+export const pushSubscriptionSchema = z.strictObject({
+  endpoint: z.url().max(2048),
+  keys: z.strictObject({
+    p256dh: z.string().min(16).max(256),
+    auth: z.string().min(8).max(128),
+  }),
+});
+
+export const smsInboundSchema = z.strictObject({
+  message: z.string().min(4).max(320),
+  from: z.string().max(32).optional(),
+  gateway_msg_id: z.string().max(120).optional(),
+  gateway: z.enum(["SIMULATED", "ANDROID_BRIDGE", "AGGREGATOR"]).default("AGGREGATOR"),
+});
+
+export const smsStatusSchema = z.strictObject({
+  gateway_msg_id: z.string().min(1).max(120),
+  status: z.enum(["QUEUED", "SENT", "DELIVERED", "FAILED"]),
+});
+
 export const configSchema = z.strictObject({
   lead: z.number().min(180).max(300),
   action: z.number().min(15).max(40),
@@ -75,6 +119,7 @@ export const defaults: Config = {
   extent: 500,
   version: 1,
 };
+
 export type Stage = "A1" | "A2" | "A3" | "CLEAR";
 export type Direction = "SAME" | "ONCOMING" | "CROSS" | "AMBIGUOUS";
 export type Phase =
@@ -86,6 +131,7 @@ export type Phase =
   | "AT_HOSPITAL"
   | "CLOSED"
   | "CANCELLED";
+
 export type Route = {
   points: Point[];
   distances: number[];
@@ -94,6 +140,7 @@ export type Route = {
   steps: { at: number; name: string; turn: string }[];
   source: "OSRM";
 };
+
 export type Alert = {
   stage: Stage;
   dir: Direction;
@@ -104,21 +151,32 @@ export type Alert = {
   encounter: number;
   degraded: boolean;
   cfg: number;
-  provenance: "SIMULATED";
+  msgKey?: string;
+  convoyCount?: number;
+  provenance: "LIVE" | "SIMULATED";
 };
+
 export type Hospital = {
   id: string;
   name: string;
   point: Point;
+  address?: string;
+  phone?: string;
+  externalId?: string;
+  sourceLicense?: string;
   caps: string[];
   available: number;
   total: number;
   icu: number;
   vents: number;
+  nicu?: number;
+  ot?: number;
   divert: boolean;
+  diversionByComplaint?: Record<string, boolean>;
   updated: number;
-  provenance: "SIMULATED";
+  provenance: Provenance;
 };
+
 export type Rank = {
   id: string;
   eta: number;
@@ -129,8 +187,10 @@ export type Rank = {
   components: number[];
   fallback?: boolean;
 };
+
 export type Feed = { at: number; text: string };
 export type Fault = "link" | "noise" | "congestion" | "dropout" | "delay";
+
 export const scenarioNames = [
   "Urban arterial",
   "Congested crawl",
@@ -148,7 +208,9 @@ export const scenarioNames = [
   "Speed transition",
   "Divided road",
 ];
-export type Vehicle = { id: string; call: string; point: Point };
+
+export type Vehicle = { id: string; call: string; point: Point; provenance?: Provenance };
+
 export const scenes: { name: string; point: Point }[] = [
   { name: "Barakhamba Road", point: [77.22772, 28.62937] },
   { name: "India Gate", point: [77.23042, 28.61312] },
@@ -159,7 +221,9 @@ export const scenes: { name: string; point: Point }[] = [
   { name: "Mandi House", point: [77.2336, 28.6255] },
   { name: "Karol Bagh", point: [77.1905, 28.6441] },
 ];
+
 export const base: Point = [77.2074, 28.5684];
+
 export type Trip = {
   id: string;
   ref: string;
@@ -192,12 +256,14 @@ export type Trip = {
   triage?: Triage;
   rank: Rank[];
   destination?: string;
+  notificationId?: string;
   ack?: "PENDING" | "ACCEPTED" | "DECLINED";
+  ackMethod?: "APP" | "SMS";
   declined: string[];
   faults: Record<Fault, boolean>;
   counts: Record<Stage, number>;
   timeline: Feed[];
-  provenance: "SIMULATED";
+  provenance: "LIVE" | "SIMULATED";
   runId?: string;
   comparison?: { withAlerts: number; baseline: number; hash: string };
   load?: { ticks: number; p95ms: number };
@@ -211,16 +277,20 @@ export type Trip = {
   activationDevice?: string;
   signature?: string;
   nonce?: string;
+  lastFixTs?: number;
 };
+
 export type Viewer = {
   id: string;
   role: Role;
   name: string;
   hospital?: string;
   device?: string;
+  jkt?: string;
   sub?: string;
   session: string;
 };
+
 export type State = {
   me: Viewer;
   trips: Trip[];
@@ -231,20 +301,24 @@ export type State = {
   serverTime: number;
   active: number;
   source: string;
-  provenance: "SIMULATED";
+  provenance: Provenance;
   infrastructure: boolean;
+  integrations?: Record<string, Provenance>;
 };
+
 export const running = (phase: Phase) =>
   phase === "TRANSPORTING" || phase === "EN_ROUTE_SCENE";
 export const ended = (phase: Phase) =>
   phase === "CLOSED" || phase === "CANCELLED";
 export const simRoles: Role[] = ["ADMIN", "SIM_OPERATOR"];
+
 export const consent = z.strictObject({
   alerts: z.boolean(),
   location: z.boolean(),
   voice: z.boolean(),
   language: z.enum(["en", "hi"]),
 });
+
 export const control = z.strictObject({
   action: z.enum(["pause", "resume", "speed", "reset", "replay"]),
   speed: z
@@ -257,39 +331,64 @@ export const control = z.strictObject({
     ])
     .optional(),
 });
-export const demo = z.strictObject({
+
+export const simulationRunSchema = z.strictObject({
   scenario: z.int().min(1).max(15).default(1),
   seed: z.int().min(1).max(2147483647).default(42),
   mode: z.enum(["AMBUPATH", "BASELINE"]).default("AMBUPATH"),
 });
-export const create = z.strictObject({
-  scene: z
-    .int()
-    .min(0)
-    .max(scenes.length - 1),
-  ambulance: z.uuid(),
-  complaint: z.enum(complaints).optional(),
-});
+
+export const create = z
+  .strictObject({
+    scene: z
+      .int()
+      .min(0)
+      .max(scenes.length - 1)
+      .optional(),
+    location: point.optional(),
+    address: z.string().min(2).max(200).optional(),
+    ambulance: z.uuid(),
+    complaint: z.enum(complaints).optional(),
+  })
+  .refine((v) => v.scene !== undefined || v.location !== undefined, {
+    message: "Provide a location coordinate or preset corridor point",
+  });
+
 export const activation = z.strictObject({
   device_id: z.uuid(),
   nonce: z.string().min(16).max(120),
   ts: z.int(),
   signature: z.string().max(180),
 });
+
 export const credentials = z.strictObject({
   email: z.email().max(120),
   password: z.string().min(8).max(200),
   otp: z.string().regex(/^\d{6}$/),
 });
+
+export const refreshSchema = z.strictObject({
+  refresh_token: z.string().min(24).max(200).optional(),
+});
+
+export const diversionSchema = z.strictObject({
+  divert: z.boolean().optional(),
+  by_complaint: z.record(z.enum(complaints), z.boolean()).optional(),
+});
+
 export const resource = z
   .strictObject({
     available: z.int().min(0).max(200),
     total: z.int().min(1).max(200),
     icu: z.int().min(0).max(200),
     vents: z.int().min(0).max(200),
+    nicu: z.int().min(0).max(200).optional(),
+    ot: z.int().min(0).max(200).optional(),
     divert: z.boolean(),
+    diversionByComplaint: z.record(z.string(), z.boolean()).optional(),
   })
   .refine((x) => x.available <= x.total);
+
 export const signText = (
   id: string,
   leg: string,
@@ -297,7 +396,15 @@ export const signText = (
   ts: number,
   device: string,
 ) => [id, leg, nonce, ts, device].join("|");
+
 export const legType = (t: Trip) =>
   t.phase === "ON_SCENE" || t.phase === "TRANSPORTING"
     ? "TO_HOSPITAL"
     : "TO_SCENE";
+
+export const alertMsgKey = (stage: Stage, dir: Direction) => {
+  if (stage === "A1") return "a1.generic.v1";
+  if (stage === "A3") return "a3.near.v1";
+  if (stage === "CLEAR") return "clear.passed.v1";
+  return `a2.${dir.toLowerCase()}.v1`;
+};

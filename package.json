@@ -16,10 +16,15 @@
     "test": "vitest run",
     "integration": "tsx tests/integration.ts",
     "journey": "tsx tests/journey.ts",
+    "security": "tsx tests/security.ts",
+    "load": "tsx tests/load.ts",
     "e2e": "playwright test",
     "sim": "tsx apps/sim/src/cli.ts",
+    "create-staff": "tsx infra/seeds/create-staff.ts",
+    "import-hospitals": "tsx infra/data/import-hospitals.ts",
+    "convert-traffic": "tsx infra/data/convert-traffic-csv.ts",
     "verify": "pnpm typecheck && pnpm lint && pnpm test && pnpm build && pnpm e2e",
-    "format": "prettier --write apps/{web,pwa,sim,server}/src packages/*/src tests/*.ts"
+    "format": "prettier --write apps/{web,pwa,sim,server}/src packages/*/src tests/*.ts infra/**/*.ts"
   },
   "dependencies": {
     "@fastify/rate-limit": "^10.3.0",

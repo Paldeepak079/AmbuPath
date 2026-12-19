@@ -27,7 +27,7 @@ try {
       events.push(a);
       if (t.degraded) assert.ok(!["A2", "A3"].includes(a.stage));
     };
-    const t = await j.create(id, 0, fleet[0].id, true, n, 42);
+    const t = await j.create(id, { scene: 0 }, fleet[0].id, true, n, 42);
     const phases = new Set<string>();
     for (let step = 0; step < 800 && !ended(t.phase); step++) {
       phases.add(t.phase);

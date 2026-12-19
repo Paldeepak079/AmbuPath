@@ -12,19 +12,23 @@ import { type Alert } from "../../../packages/protocol/src/index.ts";
 import { Badge } from "../../web/src/Console";
 import { request, type Do } from "../../web/src/client";
 import { packs, speak, message, type Language } from "./voice";
+
 export type Preference = {
   alerts: boolean;
   voice: boolean;
   location: boolean;
   language: Language;
 };
+
 export type Mode = "virtual" | "gps" | "off";
+
 export const defaultPref: Preference = {
   alerts: true,
   voice: true,
-  location: false,
+  location: true,
   language: "en",
 };
+
 export function Driver({
   registered,
   pref,
@@ -37,6 +41,8 @@ export function Driver({
   act,
   error,
   sharing,
+  allowSimulation,
+  vapidKey,
 }: {
   registered: boolean;
   pref: Preference;
@@ -49,20 +55,38 @@ export function Driver({
   act: Do;
   error: string;
   sharing: boolean;
+  allowSimulation: boolean;
+  vapidKey: string | null;
 }) {
-  const [data, set] = useState(pref),
-    [info, inspect] = useState<any>(),
-    [voiceFail, fail] = useState(false);
+  const [data, set] = useState<Preference>(
+    allowSimulation ? pref : { ...pref, location: true },
+  );
+  const [info, inspect] = useState<any>();
+  const [voiceFail, fail] = useState(false);
   const [permission, notify] = useState(
     "Notification" in window ? Notification.permission : "unavailable",
   );
   const hi = pref.language === "hi";
   const urgent = a && (a.stage === "A2" || a.stage === "A3");
+
+  async function enablePush() {
+    const p = await Notification.requestPermission();
+    notify(p);
+    if (p === "granted" && vapidKey && "serviceWorker" in navigator) {
+      const reg = await navigator.serviceWorker.ready;
+      const sub = await reg.pushManager.subscribe({
+        userVisibleOnly: true,
+        applicationServerKey: vapidKey,
+      });
+      await request("/civilians/me/push-subscription", sub.toJSON());
+    }
+  }
+
   return (
     <div className="driver stack">
       <div className="row">
         <h2>Driver mode</h2>
-        <Badge>SIM ONLY</Badge>
+        <Badge>{a ? a.provenance : mode === "gps" ? "LIVE GPS" : "STANDBY"}</Badge>
       </div>
       {registered && (
         <div
@@ -71,7 +95,9 @@ export function Driver({
         >
           {a ? (
             <>
-              <small>SIMULATED · {a.stage}</small>
+              <small>
+                {a.provenance} · {a.stage}
+              </small>
               {urgent && a.dir === "SAME" ? (
                 <ArrowLeft />
               ) : a.stage === "CLEAR" ? (
@@ -109,7 +135,9 @@ export function Driver({
               </b>
               {urgent && (
                 <small>
-                  {hi ? "यातायात नियमों का पालन करें।" : "Follow traffic rules."}
+                  {hi
+                    ? "यातायात नियमों का पालन करें।"
+                    : "Follow traffic rules. Do not run signals."}
                 </small>
               )}
             </>
@@ -126,10 +154,10 @@ export function Driver({
               <small>
                 {mode === "gps"
                   ? sharing
-                    ? "Sharing inside a hot cell"
-                    : "Outside active cells"
+                    ? "Sharing inside an active corridor cell"
+                    : "Outside active corridor cells · nothing sent"
                   : mode === "virtual"
-                    ? "Following the demo driver · no GPS"
+                    ? "Subscribed to simulation corridor · no GPS sent"
                     : "Location off"}
               </small>
             </>
@@ -159,29 +187,33 @@ export function Driver({
           Privacy & voice
         </h3>
         <p>
-          This closed demonstration uses a simulated driver by default. GPS is
-          optional. Keep this page open for speech. Test only while stationary.
+          No account or phone number is required. Keep this page open for
+          foreground voice alerts. Browser background location and speech are
+          limited by your OS — interact only while stationary.
         </p>
         {(["alerts", "voice", "location"] as const).map((k, i) => (
           <label className="check" key={k}>
             <input
               type="checkbox"
               checked={data[k]}
+              disabled={k === "location" && !allowSimulation}
               onChange={(e) => set({ ...data, [k]: e.target.checked })}
             />
             {
               [
-                "Receive signed demo alerts",
+                "Receive cryptographically signed alerts",
                 "Speak alerts in foreground",
-                "Use this device’s GPS instead",
+                allowSimulation
+                  ? "Use device GPS (uncheck for simulation feed)"
+                  : "Share location inside active corridor cells",
               ][i]
             }
           </label>
         ))}
         <small>
-          GPS mode shares a coarse area while enabled. Precise fixes go to the
-          local server only near a route, expire within 20 seconds and never
-          appear on staff maps.
+          GPS mode subscribes only to a coarse ~5 km geohash cell. Precise fixes
+          are sent only inside an active corridor, expire from memory within 20
+          seconds, and are never stored permanently or shown on staff maps.
         </small>
         <label>
           Voice language
@@ -210,17 +242,15 @@ export function Driver({
           Test voice
         </button>
         {permission === "default" && (
-          <button
-            onClick={() =>
-              act(async () => notify(await Notification.requestPermission()))
-            }
-          >
-            Enable local demo notifications
+          <button onClick={() => act(enablePush)}>
+            Enable advance push notifications
           </button>
         )}
         {permission === "granted" && (
           <small>
-            Local A1 notifications enabled while Drive Mode is running.
+            {vapidKey
+              ? "Web Push notifications enabled."
+              : "Local A1 notifications enabled while Drive Mode is active."}
           </small>
         )}
         <button
@@ -228,7 +258,7 @@ export function Driver({
           disabled={!registered && !data.alerts}
           onClick={() => save(data)}
         >
-          {registered ? "Save preferences" : "Agree & start demo driver"}
+          {registered ? "Save preferences" : "Agree & enable Drive Mode"}
         </button>
         {registered && (
           <>
@@ -242,7 +272,8 @@ export function Driver({
             {info && (
               <p>
                 {info.platform} · {info.locale} · {info.scopes.join(", ")} ·
-                Registered {new Date(info.created_at).toLocaleString()}
+                Push {info.push_enabled ? "registered" : "off"} · Registered{" "}
+                {new Date(info.created_at).toLocaleString()}
               </p>
             )}
             <button

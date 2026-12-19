@@ -9,6 +9,7 @@ import {
   Hospital as HospitalIcon,
   Navigation,
   RefreshCw,
+  LocateFixed,
 } from "lucide-react";
 import {
   complaints,
@@ -37,6 +38,15 @@ import {
   PlaceDetails,
   Timeline,
 } from "../../web/src/Console";
+
+const declineReasons = [
+  "Capacity full",
+  "Equipment unavailable",
+  "No specialist on call",
+  "Department diversion",
+  "Other",
+];
+
 function Duty({
   state,
   act,
@@ -48,11 +58,15 @@ function Duty({
   signIn: (s: Session) => void;
   trip?: Trip;
 }) {
-  const [unit, choose] = useState(trip?.ambulance ?? state.fleet[0].id),
-    [device, set] = useState<any>();
+  const [unit, choose] = useState(
+    trip?.ambulance ?? state.fleet[0]?.id ?? "",
+  );
+  const [device, set] = useState<any>();
+
   useEffect(() => {
     set(undefined);
   }, [unit]);
+
   const register = async () => {
     const pair = await keypair(unit);
     const d = await request("/devices/enroll", {
@@ -65,6 +79,7 @@ function Duty({
       signIn(await request("/auth/device/token", proof));
     }
   };
+
   return (
     <div className="stack card">
       <h3 className="icontext">
@@ -83,21 +98,22 @@ function Duty({
       </label>
       <p>
         {device?.status === "PENDING"
-          ? "Pending approval. In another tab open Admin → Device registry and approve this unit."
+          ? "Pending approval. Ask an administrator to approve this device in Settings → Device registry."
           : device?.status === "REVOKED"
-            ? "This device key was revoked. Use a new browser profile to enrol a new terminal."
-            : "A non-exportable device key will be created in this browser. An administrator must approve first use."}
+            ? "This device key was revoked. Use a newly provisioned terminal to enrol."
+            : "A non-exportable ES256 device key will be created in this browser. An administrator must approve first use."}
       </p>
-      <button className="primary lg" onClick={() => act(register)}>
+      <button className="primary lg" disabled={!unit} onClick={() => act(register)}>
         <ShieldCheck />
         {device ? "Check approval & start duty" : "Enrol or start duty"}
       </button>
     </div>
   );
 }
+
 function Hold({ submit }: { submit: () => void }) {
-  const [held, set] = useState(false),
-    timer = useRef<number>(0);
+  const [held, set] = useState(false);
+  const timer = useRef<number>(0);
   const stop = () => {
     clearTimeout(timer.current);
     set(false);
@@ -132,6 +148,7 @@ function Hold({ submit }: { submit: () => void }) {
     </button>
   );
 }
+
 function TriageForm({ submit }: { submit: (t: Triage) => void }) {
   const [data, set] = useState<Triage>({
     category: "IMMEDIATE",
@@ -148,7 +165,7 @@ function TriageForm({ submit }: { submit: (t: Triage) => void }) {
         submit(data);
       }}
     >
-      <h3>Triage · simulated patient</h3>
+      <h3>Patient triage</h3>
       {(
         [
           ["category", "Priority", ["IMMEDIATE", "URGENT", "DELAYED"]],
@@ -176,7 +193,7 @@ function TriageForm({ submit }: { submit: (t: Triage) => void }) {
         </label>
       ))}
       <details>
-        <summary>Resources and optional vitals</summary>
+        <summary>Resources, vitals & encrypted note</summary>
         <div className="stack mt">
           {(
             [
@@ -224,6 +241,20 @@ function TriageForm({ submit }: { submit: (t: Triage) => void }) {
               </label>
             ))}
           </div>
+          <label>
+            Clinical note (encrypted at rest, optional)
+            <input
+              type="text"
+              maxLength={500}
+              value={data.notes ?? ""}
+              onChange={(e) =>
+                set({
+                  ...data,
+                  notes: e.target.value || undefined,
+                })
+              }
+            />
+          </label>
         </div>
       </details>
       <button className="primary lg">
@@ -233,18 +264,23 @@ function TriageForm({ submit }: { submit: (t: Triage) => void }) {
     </form>
   );
 }
+
 export function Crew({
   state,
   t,
   act,
   signIn,
   select,
+  streamGps,
+  onToggleGps,
 }: {
   state: State;
   t?: Trip;
   act: Do;
   signIn: (s: Session) => void;
   select: (id: string) => void;
+  streamGps: boolean;
+  onToggleGps: (enabled: boolean) => void;
 }) {
   const vehicle = state.fleet.find((u) => u.id === state.me.sub);
   const cmd = (path: string, data = {}, method = "POST") =>
@@ -266,7 +302,7 @@ export function Crew({
               <b>
                 {t.ref} · {state.fleet.find((v) => v.id === t.ambulance)?.call}
               </b>
-              <Badge>{t.auto ? "AUTO" : "SIM"}</Badge>
+              <Badge>{t.auto ? "SIM" : t.provenance}</Badge>
             </div>
             <h3>{label(t.phase)}</h3>
             <p>
@@ -290,11 +326,20 @@ export function Crew({
                     {label(next.turn)} · {next.name} in {km(next.at - t.s)}
                   </div>
                 )}
+                {manual && (
+                  <button
+                    className={streamGps ? "chosen" : ""}
+                    onClick={() => onToggleGps(!streamGps)}
+                  >
+                    <LocateFixed />
+                    {streamGps ? "Streaming live GPS" : "Stream device GPS"}
+                  </button>
+                )}
               </>
             )}
             {t.auto && (
               <p>
-                Automated training run · controls are at the simulation desk.
+                Automated simulation run · controls are on the Simulation tab.
               </p>
             )}
             {vehicle && !t.auto && !manual && (
@@ -363,39 +408,44 @@ export function Crew({
                   <RefreshCw />
                   Refresh recommendations
                 </button>
-                <small>Illustrative rules only. The crew decides.</small>
-                {t.rank.map((r) => (
-                  <div key={r.id} className="card stack">
-                    <div className="row">
-                      <b>{state.hospitals.find((h) => h.id === r.id)?.name}</b>
-                      <Badge>SIM</Badge>
+                <small>Decision support only — crew/medical control decides.</small>
+                {t.rank.map((r) => {
+                  const hosp = state.hospitals.find((h) => h.id === r.id);
+                  return (
+                    <div key={r.id} className="card stack">
+                      <div className="row">
+                        <b>{hosp?.name}</b>
+                        <Badge>{hosp?.provenance ?? "LIVE"}</Badge>
+                      </div>
+                      {r.excluded.length ? (
+                        <small>Excluded · {r.excluded.join(", ")}</small>
+                      ) : (
+                        <>
+                          <p>
+                            {Math.ceil(r.eta / 60)} min · Score{" "}
+                            {r.score.toFixed(2)}
+                          </p>
+                          <small>{r.reasons.join(" · ")}</small>
+                          <button
+                            onClick={() =>
+                              act(() =>
+                                cmd("destination", { hospital_id: r.id }),
+                              )
+                            }
+                          >
+                            Confirm & pre-alert
+                            <ChevronRight />
+                          </button>
+                        </>
+                      )}
+                      {r.warnings.map((w) => (
+                        <small className="warning" key={w}>
+                          {w}
+                        </small>
+                      ))}
                     </div>
-                    {r.excluded.length ? (
-                      <small>Excluded · {r.excluded.join(", ")}</small>
-                    ) : (
-                      <>
-                        <p>
-                          {Math.ceil(r.eta / 60)} min · Score{" "}
-                          {r.score.toFixed(2)}
-                        </p>
-                        <small>{r.reasons.join(" · ")}</small>
-                        <button
-                          onClick={() =>
-                            act(() => cmd("destination", { hospital_id: r.id }))
-                          }
-                        >
-                          Confirm & pre-alert
-                          <ChevronRight />
-                        </button>
-                      </>
-                    )}
-                    {r.warnings.map((w) => (
-                      <small className="warning" key={w}>
-                        {w}
-                      </small>
-                    ))}
-                  </div>
-                ))}
+                  );
+                })}
               </div>
             ) : (
               <p className="note">
@@ -414,19 +464,32 @@ export function Crew({
     </div>
   );
 }
+
 export function HospitalPortal({
   state,
   act,
-  switchTo,
 }: {
   state: State;
   act: Do;
-  switchTo: (s: string) => void;
 }) {
-  const h = state.hospitals[0],
-    [edit, set] = useState(false),
-    [form, change] = useState<Hospital>(h);
+  const h = state.hospitals[0];
+  const [edit, set] = useState(false);
+  const [form, change] = useState<Hospital>(h);
+  const [divertReason, setReason] = useState<Record<string, string>>({});
   const incoming = state.trips.filter((t) => !ended(t.phase));
+
+  if (!h) {
+    return (
+      <div className="wide-page">
+        <div className="card empty">
+          <HospitalIcon />
+          <h3>No hospital profile linked to this account</h3>
+          <p>Contact an administrator to assign your organisation.</p>
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div className="wide-page">
       <div className="row">
@@ -434,7 +497,7 @@ export function HospitalPortal({
           <small>EMERGENCY DEPARTMENT</small>
           <h2>{h.name}</h2>
         </div>
-        <Badge>SIMULATED</Badge>
+        <Badge>{h.provenance}</Badge>
       </div>
       <div className="clinical-cols">
         <div className="stack">
@@ -446,55 +509,90 @@ export function HospitalPortal({
               <p>Pre-alerts appear here as crews confirm a destination.</p>
             </div>
           )}
-          {incoming.map((t) => (
-            <div className="glass stack sheet" key={t.id}>
-              <div className="row">
-                <b>
-                  {t.ref} ·{" "}
-                  {state.fleet.find((v) => v.id === t.ambulance)?.call}
-                </b>
-                <Badge>{t.auto ? "AUTO SIM" : "SIM"}</Badge>
-              </div>
-              <div className="metrics">
-                <Metric title="Arrival in" value={seconds(t.eta)} />
-                <Metric title="Status" value={label(t.ack!)} />
-              </div>
-              {t.triage && (
-                <>
-                  <h3>
-                    {label(t.triage.complaint)} · {label(t.triage.category)}
-                  </h3>
-                  <p>
-                    {label(t.triage.age)} · {t.triage.sex} ·{" "}
-                    {t.triage.flags.join(", ")}{" "}
-                    {Object.entries(t.triage.vitals ?? {})
-                      .map(([k, v]) => k.toUpperCase() + " " + v)
-                      .join(" · ")}
-                  </p>
-                </>
-              )}
-              {t.ack === "PENDING" && !t.auto && (
+          {incoming.map((t) => {
+            const targetId = t.notificationId ?? t.id;
+            const reason = divertReason[t.id] || declineReasons[0];
+            return (
+              <div className="glass stack sheet" key={t.id}>
                 <div className="row">
-                  {["ACCEPTED", "DECLINED"].map((k, i) => (
-                    <button
-                      key={k}
-                      className={i ? "danger flex" : "primary flex"}
-                      onClick={() =>
-                        act(() =>
-                          request("/hospital-notifications/" + t.id + "/ack", {
-                            status: k,
-                            reason: i ? "Diversion" : "",
-                          }),
-                        )
-                      }
-                    >
-                      {i ? "Divert" : "Accept"}
-                    </button>
-                  ))}
+                  <b>
+                    {t.ref} ·{" "}
+                    {state.fleet.find((v) => v.id === t.ambulance)?.call}
+                  </b>
+                  <Badge>{t.auto ? "SIM" : t.provenance}</Badge>
                 </div>
-              )}
-            </div>
-          ))}
+                <div className="metrics">
+                  <Metric title="Arrival in" value={seconds(t.eta)} />
+                  <Metric
+                    title="Status"
+                    value={
+                      label(t.ack!) + (t.ackMethod === "SMS" ? " (SMS)" : "")
+                    }
+                  />
+                </div>
+                {t.triage && (
+                  <>
+                    <h3>
+                      {label(t.triage.complaint)} · {label(t.triage.category)}
+                    </h3>
+                    <p>
+                      {label(t.triage.age)} · {t.triage.sex} ·{" "}
+                      {t.triage.flags.join(", ")}{" "}
+                      {Object.entries(t.triage.vitals ?? {})
+                        .map(([k, v]) => k.toUpperCase() + " " + v)
+                        .join(" · ")}
+                    </p>
+                  </>
+                )}
+                {t.ack === "PENDING" && !t.auto && (
+                  <div className="stack">
+                    <div className="chips">
+                      {declineReasons.map((r) => (
+                        <button
+                          key={r}
+                          type="button"
+                          className={reason === r ? "selected" : ""}
+                          onClick={() =>
+                            setReason({ ...divertReason, [t.id]: r })
+                          }
+                        >
+                          {r}
+                        </button>
+                      ))}
+                    </div>
+                    <div className="row">
+                      <button
+                        className="primary flex"
+                        onClick={() =>
+                          act(() =>
+                            request(
+                              "/hospital-notifications/" + targetId + "/ack",
+                              { status: "ACCEPTED", reason: "" },
+                            ),
+                          )
+                        }
+                      >
+                        Accept
+                      </button>
+                      <button
+                        className="danger flex"
+                        onClick={() =>
+                          act(() =>
+                            request(
+                              "/hospital-notifications/" + targetId + "/ack",
+                              { status: "DECLINED", reason },
+                            ),
+                          )
+                        }
+                      >
+                        Divert ({reason})
+                      </button>
+                    </div>
+                  </div>
+                )}
+              </div>
+            );
+          })}
         </div>
         <div className="glass sheet stack">
           <h3>Resource availability</h3>
@@ -515,17 +613,35 @@ export function HospitalPortal({
               onSubmit={(e) => {
                 e.preventDefault();
                 void act(async () => {
-                  const { available, total, icu, vents, divert } = form;
+                  const {
+                    available,
+                    total,
+                    icu,
+                    vents,
+                    nicu,
+                    ot,
+                    divert,
+                    diversionByComplaint,
+                  } = form;
                   await request(
                     "/hospitals/" + h.id + "/resources",
-                    { available, total, icu, vents, divert },
+                    {
+                      available,
+                      total,
+                      icu,
+                      vents,
+                      nicu: nicu ?? 0,
+                      ot: ot ?? 0,
+                      divert,
+                      diversionByComplaint: diversionByComplaint ?? {},
+                    },
                     "PUT",
                   );
                   set(false);
                 }, "Availability saved");
               }}
             >
-              {(["available", "total", "icu", "vents"] as const).map(
+              {(["available", "total", "icu", "vents", "nicu", "ot"] as const).map(
                 (key, i) => (
                   <label key={key}>
                     {
@@ -534,6 +650,8 @@ export function HospitalPortal({
                         "Total ED bays",
                         "Available ICU beds",
                         "Available ventilators",
+                        "Available NICU beds",
+                        "Available OTs",
                       ][i]
                     }
                     <input
@@ -541,7 +659,7 @@ export function HospitalPortal({
                       max={200}
                       min={key === "total" ? 1 : 0}
                       required
-                      value={form[key]}
+                      value={form[key] ?? 0}
                       onChange={(e) =>
                         change({ ...form, [key]: +e.target.value })
                       }
@@ -557,27 +675,37 @@ export function HospitalPortal({
                     change({ ...form, divert: e.target.checked })
                   }
                 />
-                Divert incoming cases
+                Divert all incoming cases
               </label>
+              <details>
+                <summary>Per-specialty diversion</summary>
+                <div className="stack mt">
+                  {complaints.map((c) => (
+                    <label className="check" key={c}>
+                      <input
+                        type="checkbox"
+                        checked={!!form.diversionByComplaint?.[c]}
+                        onChange={(e) =>
+                          change({
+                            ...form,
+                            diversionByComplaint: {
+                              ...(form.diversionByComplaint ?? {}),
+                              [c]: e.target.checked,
+                            },
+                          })
+                        }
+                      />
+                      Divert {label(c)}
+                    </label>
+                  ))}
+                </div>
+              </details>
               <button className="primary">Save availability</button>
               <button type="button" onClick={() => set(false)}>
                 Cancel
               </button>
             </form>
           )}
-          <label>
-            Open another demo facility
-            <select
-              value={Number(h.id.slice(-3)) - 99}
-              onChange={(e) => switchTo("hospital" + e.target.value)}
-            >
-              {Array.from({ length: 12 }, (_, i) => (
-                <option key={i} value={i + 1}>
-                  Hospital {i + 1}
-                </option>
-              ))}
-            </select>
-          </label>
         </div>
       </div>
     </div>

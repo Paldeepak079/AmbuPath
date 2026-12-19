@@ -1,0 +1,1553 @@
+{
+  "generator": "osmium-extract from NewDelhi.osm.pbf (ODbL 1.0)",
+  "elements": [
+    {
+      "type": "node",
+      "id": 928491343,
+      "lat": 28.641678,
+      "lon": 77.205268,
+      "tags": {
+        "name": "Delhi Heart and Lung Institute Super Speciality Hospital",
+        "amenity": "hospital"
+      }
+    },
+    {
+      "type": "node",
+      "id": 1135148185,
+      "lat": 28.546925,
+      "lon": 77.244538,
+      "tags": {
+        "name": "Sukhda Hospital",
+        "amenity": "hospital"
+      }
+    },
+    {
+      "type": "node",
+      "id": 1194036839,
+      "lat": 28.561001,
+      "lon": 77.188879,
+      "tags": {
+        "name": "Dr. Sudha`s Ayurveda Kendra",
+        "amenity": "hospital",
+        "healthcare:speciality": "ayurveda"
+      }
+    },
+    {
+      "type": "node",
+      "id": 1528713073,
+      "lat": 28.562903,
+      "lon": 77.268575,
+      "tags": {
+        "name": "Sujan Mohinder Singh Hospital",
+        "amenity": "hospital"
+      }
+    },
+    {
+      "type": "node",
+      "id": 2318172256,
+      "lat": 28.564714,
+      "lon": 77.189328,
+      "tags": {
+        "name": "Goyal MRI & Diagnostic Centre",
+        "amenity": "hospital",
+        "addr:street": "Safdarjung Enclave",
+        "addr:city": "New Delhi",
+        "addr:postcode": "110029",
+        "phone": "+91-11-40771234"
+      }
+    },
+    {
+      "type": "node",
+      "id": 3067834623,
+      "lat": 28.629361,
+      "lon": 77.276622,
+      "tags": {
+        "name": "Somdatt Medical",
+        "amenity": "hospital"
+      }
+    },
+    {
+      "type": "node",
+      "id": 3947460096,
+      "lat": 28.649135,
+      "lon": 77.216442,
+      "tags": {
+        "name": "Surbhi hospital",
+        "amenity": "hospital",
+        "addr:street": "Qutab Road",
+        "addr:city": "New Delhi",
+        "addr:postcode": "201301"
+      }
+    },
+    {
+      "type": "node",
+      "id": 4234968791,
+      "lat": 28.544205,
+      "lon": 77.26599,
+      "tags": {
+        "name": "Chandiwala Institute of Eye",
+        "amenity": "hospital",
+        "contact:phone": "+91-11-4902-0242;+91-11-4902-0243;+91-11-4902-0244;+91-11-4902-0228"
+      }
+    },
+    {
+      "type": "node",
+      "id": 4481183892,
+      "lat": 28.570319,
+      "lon": 77.236937,
+      "tags": {
+        "name": "Gamca",
+        "amenity": "hospital",
+        "addr:street": "Cinema Road"
+      }
+    },
+    {
+      "type": "node",
+      "id": 4927143358,
+      "lat": 28.558399,
+      "lon": 77.206421,
+      "tags": {
+        "name": "Adiva Hospital",
+        "amenity": "hospital"
+      }
+    },
+    {
+      "type": "node",
+      "id": 5121928126,
+      "lat": 28.5821,
+      "lon": 77.264158,
+      "tags": {
+        "name": "Guru Harkishan Hospital",
+        "amenity": "hospital"
+      }
+    },
+    {
+      "type": "node",
+      "id": 5246751221,
+      "lat": 28.643492,
+      "lon": 77.187296,
+      "tags": {
+        "name": "Sir Ganga Ram Kolmet Hospital",
+        "amenity": "hospital",
+        "addr:postcode": "110060",
+        "contact:phone": "1145099999"
+      }
+    },
+    {
+      "type": "node",
+      "id": 5253691568,
+      "lat": 28.546082,
+      "lon": 77.197326,
+      "tags": {
+        "name": "Cygnus Orthocare Hospital",
+        "amenity": "hospital"
+      }
+    },
+    {
+      "type": "node",
+      "id": 5276893421,
+      "lat": 28.555594,
+      "lon": 77.241244,
+      "tags": {
+        "name": "Apollo Spectra Hospitals",
+        "amenity": "hospital"
+      }
+    },
+    {
+      "type": "node",
+      "id": 5277289181,
+      "lat": 28.543457,
+      "lon": 77.214298,
+      "tags": {
+        "name": "Max Multi Speciality Centre",
+        "amenity": "hospital"
+      }
+    },
+    {
+      "type": "node",
+      "id": 5372989287,
+      "lat": 28.546989,
+      "lon": 77.249487,
+      "tags": {
+        "name": "Fortis C-DOC Hospital",
+        "amenity": "hospital"
+      }
+    },
+    {
+      "type": "node",
+      "id": 5544380960,
+      "lat": 28.566797,
+      "lon": 77.208886,
+      "tags": {
+        "name": "Doctor Rajendra Prasad Centre for Opthalmic Sciences",
+        "amenity": "hospital",
+        "healthcare:speciality": "ophthalmology"
+      }
+    },
+    {
+      "type": "node",
+      "id": 5595955621,
+      "lat": 28.566367,
+      "lon": 77.207556,
+      "tags": {
+        "name": "Safdarjung H back gate",
+        "amenity": "hospital"
+      }
+    },
+    {
+      "type": "node",
+      "id": 5758573849,
+      "lat": 28.643999,
+      "lon": 77.191284,
+      "tags": {
+        "name": "City Hospital",
+        "amenity": "hospital"
+      }
+    },
+    {
+      "type": "node",
+      "id": 6012565041,
+      "lat": 28.565604,
+      "lon": 77.244254,
+      "tags": {
+        "name": "Institute of Brain and Spine",
+        "amenity": "hospital"
+      }
+    },
+    {
+      "type": "node",
+      "id": 6134780515,
+      "lat": 28.554485,
+      "lon": 77.227026,
+      "tags": {
+        "name": "Sama Hospital",
+        "amenity": "hospital",
+        "addr:street": "Siri Fort Road",
+        "addr:city": "Delhi",
+        "addr:postcode": "110049"
+      }
+    },
+    {
+      "type": "node",
+      "id": 6475002025,
+      "lat": 28.564542,
+      "lon": 77.239923,
+      "tags": {
+        "name": "Max Medcentre",
+        "amenity": "hospital"
+      }
+    },
+    {
+      "type": "node",
+      "id": 6771396260,
+      "lat": 28.566018,
+      "lon": 77.194652,
+      "tags": {
+        "name": "Diyos",
+        "amenity": "hospital"
+      }
+    },
+    {
+      "type": "node",
+      "id": 6993927573,
+      "lat": 28.576923,
+      "lon": 77.266026,
+      "tags": {
+        "name": "Sunrise Hospital, Faridabad",
+        "amenity": "hospital",
+        "addr:postcode": "121001"
+      }
+    },
+    {
+      "type": "node",
+      "id": 7099811528,
+      "lat": 28.564723,
+      "lon": 77.243787,
+      "tags": {
+        "name": "Metro Hospital and Heart Institute",
+        "amenity": "hospital"
+      }
+    },
+    {
+      "type": "node",
+      "id": 7130306819,
+      "lat": 28.567441,
+      "lon": 77.209633,
+      "tags": {
+        "name": "AIIMS Emergency",
+        "amenity": "hospital",
+        "emergency": "yes"
+      }
+    },
+    {
+      "type": "node",
+      "id": 7138493140,
+      "lat": 28.679778,
+      "lon": 77.228385,
+      "tags": {
+        "name": "Sushruta Trauma Centre",
+        "amenity": "hospital",
+        "addr:postcode": "110054",
+        "contact:phone": "1123983011"
+      }
+    },
+    {
+      "type": "node",
+      "id": 7138493147,
+      "lat": 28.586272,
+      "lon": 77.168426,
+      "tags": {
+        "name": "Dr B R Sur Homoeopathic Medical college and Hospital",
+        "amenity": "hospital",
+        "addr:postcode": "110021",
+        "contact:phone": "011-24105298"
+      }
+    },
+    {
+      "type": "node",
+      "id": 7138493167,
+      "lat": 28.56857,
+      "lon": 77.206407,
+      "tags": {
+        "name": "Vardhman Mahavir Medical College (VMMC) & Safdarjung Hospital, New Delhi",
+        "amenity": "hospital",
+        "addr:postcode": "110029",
+        "contact:phone": "011-26707282; 011-26265060"
+      }
+    },
+    {
+      "type": "node",
+      "id": 7138493169,
+      "lat": 28.573998,
+      "lon": 77.177363,
+      "tags": {
+        "name": "Prem Chiktsa Kendra",
+        "amenity": "hospital",
+        "addr:postcode": "110022",
+        "contact:phone": "011-26195636"
+      }
+    },
+    {
+      "type": "node",
+      "id": 7138493193,
+      "lat": 28.635765,
+      "lon": 77.211066,
+      "tags": {
+        "name": "Kalawati Saran Children's Hospital",
+        "amenity": "hospital",
+        "addr:postcode": "110001",
+        "contact:phone": "011 2334 4147"
+      }
+    },
+    {
+      "type": "node",
+      "id": 7138493195,
+      "lat": 28.568153,
+      "lon": 77.205426,
+      "tags": {
+        "name": "Sports Injury Centre, Safdarjung Hospital (Part of SJH), New Delhi",
+        "amenity": "hospital",
+        "addr:postcode": "110023",
+        "contact:phone": "011-26181908"
+      }
+    },
+    {
+      "type": "node",
+      "id": 7138493196,
+      "lat": 28.637153,
+      "lon": 77.236999,
+      "tags": {
+        "name": "Maulana Azad Institute of Dental Sciences",
+        "amenity": "hospital",
+        "addr:postcode": "110002",
+        "contact:phone": "1123239279"
+      }
+    },
+    {
+      "type": "node",
+      "id": 7138493205,
+      "lat": 28.585315,
+      "lon": 77.177024,
+      "tags": {
+        "name": "Charak Palika Hospital NDMC",
+        "amenity": "hospital",
+        "addr:postcode": "110021",
+        "contact:phone": "011-24156218"
+      }
+    },
+    {
+      "type": "node",
+      "id": 7138493229,
+      "lat": 28.653163,
+      "lon": 77.268342,
+      "tags": {
+        "name": "Chacha Nehru Bal Chikitsalaya",
+        "amenity": "hospital",
+        "addr:postcode": "110031",
+        "contact:phone": "1121210215"
+      }
+    },
+    {
+      "type": "node",
+      "id": 7138493258,
+      "lat": 28.636587,
+      "lon": 77.21739,
+      "tags": {
+        "name": "Central Hospital (Northern Railways)",
+        "amenity": "hospital",
+        "addr:postcode": "110055",
+        "contact:phone": "011- 2334 4092"
+      }
+    },
+    {
+      "type": "node",
+      "id": 7138534287,
+      "lat": 28.634138,
+      "lon": 77.212909,
+      "tags": {
+        "name": "Lady Hardinge Medical College & Associated Hospitals",
+        "amenity": "hospital",
+        "addr:postcode": "110001",
+        "contact:phone": "1123363728"
+      }
+    },
+    {
+      "type": "node",
+      "id": 7138534296,
+      "lat": 28.647265,
+      "lon": 77.230853,
+      "tags": {
+        "name": "Free Maternity & Child Welfare Centeri",
+        "amenity": "hospital",
+        "addr:street": "Sarak Prem Narain",
+        "addr:postcode": "110006",
+        "contact:phone": "+91 23272611"
+      }
+    },
+    {
+      "type": "node",
+      "id": 7138534302,
+      "lat": 28.649501,
+      "lon": 77.209821,
+      "tags": {
+        "name": "Sunder Lal Jain Eye Hospital",
+        "amenity": "hospital",
+        "addr:postcode": "110055",
+        "contact:phone": "1123671231"
+      }
+    },
+    {
+      "type": "node",
+      "id": 7138534309,
+      "lat": 28.653289,
+      "lon": 77.278081,
+      "tags": {
+        "name": "Navjeevan Nursing Home",
+        "amenity": "hospital",
+        "addr:postcode": "110051",
+        "contact:phone": "011-22547684"
+      }
+    },
+    {
+      "type": "node",
+      "id": 7138534310,
+      "lat": 28.649831,
+      "lon": 77.235928,
+      "tags": {
+        "name": "Kasturba Hospital",
+        "amenity": "hospital",
+        "addr:postcode": "110006",
+        "contact:phone": "23275023"
+      }
+    },
+    {
+      "type": "node",
+      "id": 7138534316,
+      "lat": 28.559723,
+      "lon": 77.2005,
+      "tags": {
+        "name": "Sukhmani Hospital",
+        "amenity": "hospital",
+        "addr:postcode": "110029",
+        "contact:phone": "011 2619 4000"
+      }
+    },
+    {
+      "type": "node",
+      "id": 7138534318,
+      "lat": 28.568667,
+      "lon": 77.206729,
+      "tags": {
+        "name": "VMMC & SAFDARJANG HOSPITAL",
+        "amenity": "hospital",
+        "addr:postcode": "110029",
+        "contact:phone": "1126165060"
+      }
+    },
+    {
+      "type": "node",
+      "id": 7138534325,
+      "lat": 28.552028,
+      "lon": 77.208038,
+      "tags": {
+        "name": "Leekha Nursing Home",
+        "amenity": "hospital",
+        "addr:postcode": "110016",
+        "contact:phone": "2659203"
+      }
+    },
+    {
+      "type": "node",
+      "id": 7138534337,
+      "lat": 28.680148,
+      "lon": 77.194545,
+      "tags": {
+        "name": "Sparsh Mother & child care hospital",
+        "amenity": "hospital",
+        "addr:postcode": "110007",
+        "contact:phone": "1123853011"
+      }
+    },
+    {
+      "type": "node",
+      "id": 7138534340,
+      "lat": 28.629808,
+      "lon": 77.238701,
+      "tags": {
+        "name": "NGO Lok Kalyan Samiti",
+        "amenity": "hospital",
+        "addr:postcode": "110002",
+        "contact:phone": "23235505"
+      }
+    },
+    {
+      "type": "node",
+      "id": 7138534358,
+      "lat": 28.669766,
+      "lon": 77.21785,
+      "tags": {
+        "name": "Aruna Asaf Ali Government Hospital",
+        "amenity": "hospital",
+        "addr:postcode": "110054",
+        "contact:phone": "23965532"
+      }
+    },
+    {
+      "type": "node",
+      "id": 7138534364,
+      "lat": 28.652965,
+      "lon": 77.199485,
+      "tags": {
+        "name": "Dr. N. C. Joshi Memorial Hospital",
+        "amenity": "hospital",
+        "addr:postcode": "110005",
+        "contact:phone": "011-2362 2498"
+      }
+    },
+    {
+      "type": "node",
+      "id": 7138534367,
+      "lat": 28.658,
+      "lon": 77.194395,
+      "tags": {
+        "name": "Shree Jeewan Hospital",
+        "amenity": "hospital",
+        "addr:postcode": "110005",
+        "contact:phone": "23511474"
+      }
+    },
+    {
+      "type": "node",
+      "id": 7138534368,
+      "lat": 28.643127,
+      "lon": 77.190687,
+      "tags": {
+        "name": "Mohan Eye Institute",
+        "amenity": "hospital",
+        "addr:postcode": "110060",
+        "contact:phone": "1125787655"
+      }
+    },
+    {
+      "type": "node",
+      "id": 7138534372,
+      "lat": 28.643523,
+      "lon": 77.242461,
+      "tags": {
+        "name": "Navjoyti Eye Centre",
+        "amenity": "hospital",
+        "addr:postcode": "110002",
+        "contact:phone": "23280018"
+      }
+    },
+    {
+      "type": "node",
+      "id": 7138534382,
+      "lat": 28.676467,
+      "lon": 77.262937,
+      "tags": {
+        "name": "Jag Pravesh Chandra Hospital",
+        "amenity": "hospital",
+        "addr:postcode": "110053",
+        "contact:phone": "22184453"
+      }
+    },
+    {
+      "type": "node",
+      "id": 7138534385,
+      "lat": 28.542771,
+      "lon": 77.207375,
+      "tags": {
+        "name": "Healing Touch Hospital",
+        "amenity": "hospital",
+        "addr:postcode": "110016",
+        "contact:phone": "011 4727 2800"
+      }
+    },
+    {
+      "type": "node",
+      "id": 7138534387,
+      "lat": 28.67963,
+      "lon": 77.20819,
+      "tags": {
+        "name": "Gouri Hospital Ltd",
+        "amenity": "hospital",
+        "addr:postcode": "110007",
+        "contact:phone": "011-23854735"
+      }
+    },
+    {
+      "type": "node",
+      "id": 7138534392,
+      "lat": 28.649456,
+      "lon": 77.209831,
+      "tags": {
+        "name": "Sharma Medical Center",
+        "amenity": "hospital",
+        "addr:postcode": "110035",
+        "contact:phone": "011-23651395"
+      }
+    },
+    {
+      "type": "node",
+      "id": 7138534416,
+      "lat": 28.670822,
+      "lon": 77.216257,
+      "tags": {
+        "name": "Tirath Ram Shah Hospital",
+        "amenity": "hospital",
+        "addr:postcode": "110054",
+        "contact:phone": "1123972487"
+      }
+    },
+    {
+      "type": "node",
+      "id": 7138534435,
+      "lat": 28.642443,
+      "lon": 77.242765,
+      "tags": {
+        "name": "Neera Eye Centre",
+        "amenity": "hospital",
+        "addr:postcode": "110002",
+        "contact:phone": "1123270775"
+      }
+    },
+    {
+      "type": "node",
+      "id": 7138534440,
+      "lat": 28.659858,
+      "lon": 77.215752,
+      "tags": {
+        "name": "Mahavir International Eye Hospital",
+        "amenity": "hospital",
+        "addr:postcode": "110017",
+        "contact:phone": "1123510770"
+      }
+    },
+    {
+      "type": "node",
+      "id": 7138534441,
+      "lat": 28.675238,
+      "lon": 77.190759,
+      "tags": {
+        "name": "Nazar Kanwar Surana Hospital",
+        "amenity": "hospital",
+        "addr:postcode": "110007",
+        "contact:phone": "011-23640951"
+      }
+    },
+    {
+      "type": "node",
+      "id": 7138632136,
+      "lat": 28.6799,
+      "lon": 77.27186,
+      "tags": {
+        "name": "Kamaal Nursing Home",
+        "amenity": "hospital",
+        "addr:postcode": "110053",
+        "contact:phone": "2219 8308"
+      }
+    },
+    {
+      "type": "node",
+      "id": 7138632162,
+      "lat": 28.668361,
+      "lon": 77.277492,
+      "tags": {
+        "name": "Government Hospital",
+        "amenity": "hospital",
+        "addr:postcode": "110031"
+      }
+    },
+    {
+      "type": "node",
+      "id": 7138632176,
+      "lat": 28.570687,
+      "lon": 77.21996,
+      "tags": {
+        "name": "Manav Medicare Centre",
+        "amenity": "hospital",
+        "addr:postcode": "110049",
+        "contact:phone": "011 2469 0655"
+      }
+    },
+    {
+      "type": "node",
+      "id": 7138632202,
+      "lat": 28.550067,
+      "lon": 77.244035,
+      "tags": {
+        "name": "Phoenix Hopsital",
+        "amenity": "hospital",
+        "addr:postcode": "110048",
+        "contact:phone": "011 4686 3800"
+      }
+    },
+    {
+      "type": "node",
+      "id": 7138632232,
+      "lat": 28.544194,
+      "lon": 77.267679,
+      "tags": {
+        "name": "Banarsidas Chandiwala Insitute of Medical Sciences",
+        "amenity": "hospital",
+        "addr:postcode": "110020",
+        "contact:phone": "011 40116138"
+      }
+    },
+    {
+      "type": "node",
+      "id": 7138632238,
+      "lat": 28.567277,
+      "lon": 77.247356,
+      "tags": {
+        "name": "Parivar Sewa Sansthan",
+        "amenity": "hospital",
+        "addr:postcode": "110024"
+      }
+    },
+    {
+      "type": "node",
+      "id": 7138632241,
+      "lat": 28.577053,
+      "lon": 77.226043,
+      "tags": {
+        "name": "MCW Sewa Nagar",
+        "amenity": "hospital",
+        "addr:postcode": "110003"
+      }
+    },
+    {
+      "type": "node",
+      "id": 7138632264,
+      "lat": 28.555678,
+      "lon": 77.236947,
+      "tags": {
+        "name": "Delhi Common Wealth Women Association",
+        "amenity": "hospital",
+        "addr:postcode": "110048",
+        "contact:phone": "011-29237878"
+      }
+    },
+    {
+      "type": "node",
+      "id": 7543715702,
+      "lat": 28.646316,
+      "lon": 77.165748,
+      "tags": {
+        "name": "Nijhara Hospital",
+        "amenity": "hospital",
+        "addr:postcode": "110008"
+      }
+    },
+    {
+      "type": "node",
+      "id": 7544955437,
+      "lat": 28.644384,
+      "lon": 77.23855,
+      "tags": {
+        "name": "Sabharwal Hospital",
+        "amenity": "hospital",
+        "addr:postcode": "110002"
+      }
+    },
+    {
+      "type": "node",
+      "id": 7544955441,
+      "lat": 28.641887,
+      "lon": 77.245073,
+      "tags": {
+        "name": "Dehli Hospital",
+        "amenity": "hospital",
+        "addr:postcode": "110002"
+      }
+    },
+    {
+      "type": "node",
+      "id": 7544955443,
+      "lat": 28.658384,
+      "lon": 77.193664,
+      "tags": {
+        "name": "Apollo Spectra Hospitals",
+        "amenity": "hospital",
+        "addr:postcode": "110005"
+      }
+    },
+    {
+      "type": "node",
+      "id": 7544955466,
+      "lat": 28.571321,
+      "lon": 77.274224,
+      "tags": {
+        "name": "Lions Kidney Hospitals",
+        "amenity": "hospital",
+        "addr:postcode": "110025"
+      }
+    },
+    {
+      "type": "node",
+      "id": 7544955469,
+      "lat": 28.673884,
+      "lon": 77.18,
+      "tags": {
+        "name": "Jai Maa Tara Hospital",
+        "amenity": "hospital",
+        "addr:postcode": "110052"
+      }
+    },
+    {
+      "type": "node",
+      "id": 7544955471,
+      "lat": 28.577379,
+      "lon": 77.177458,
+      "tags": {
+        "name": "Safdarjung Hospital",
+        "amenity": "hospital",
+        "addr:postcode": "110023"
+      }
+    },
+    {
+      "type": "node",
+      "id": 7544955483,
+      "lat": 28.566466,
+      "lon": 77.198976,
+      "tags": {
+        "name": "Aashlok Hospital",
+        "amenity": "hospital",
+        "addr:postcode": "110029"
+      }
+    },
+    {
+      "type": "node",
+      "id": 7544955487,
+      "lat": 28.66512,
+      "lon": 77.195211,
+      "tags": {
+        "name": "Curewell Hospital",
+        "amenity": "hospital",
+        "addr:postcode": "110007"
+      }
+    },
+    {
+      "type": "node",
+      "id": 7544955507,
+      "lat": 28.641282,
+      "lon": 77.242941,
+      "tags": {
+        "name": "Sanjeevan Hospital",
+        "amenity": "hospital",
+        "addr:postcode": "110002"
+      }
+    },
+    {
+      "type": "node",
+      "id": 7544955510,
+      "lat": 28.643625,
+      "lon": 77.188255,
+      "tags": {
+        "name": "Jeewan Hospital",
+        "amenity": "hospital",
+        "addr:postcode": "110005"
+      }
+    },
+    {
+      "type": "node",
+      "id": 7544955514,
+      "lat": 28.581479,
+      "lon": 77.261959,
+      "tags": {
+        "name": "Guru Harkrishan Hospital",
+        "amenity": "hospital",
+        "addr:postcode": "110014"
+      }
+    },
+    {
+      "type": "node",
+      "id": 7544955516,
+      "lat": 28.563833,
+      "lon": 77.271553,
+      "tags": {
+        "name": "Bansal Hospital",
+        "amenity": "hospital",
+        "addr:postcode": "110025"
+      }
+    },
+    {
+      "type": "node",
+      "id": 7544955523,
+      "lat": 28.643798,
+      "lon": 77.23816,
+      "tags": {
+        "name": "Khadija National Hospital",
+        "amenity": "hospital",
+        "addr:postcode": "110002"
+      }
+    },
+    {
+      "type": "node",
+      "id": 7545203138,
+      "lat": 28.675113,
+      "lon": 77.162161,
+      "tags": {
+        "name": "Jain Muni Roshan Lal Charitable Hospital",
+        "amenity": "hospital",
+        "addr:postcode": "110035"
+      }
+    },
+    {
+      "type": "node",
+      "id": 7545203219,
+      "lat": 28.676602,
+      "lon": 77.180444,
+      "tags": {
+        "name": "Aggarwal Nursing Home",
+        "amenity": "hospital",
+        "addr:postcode": "110052"
+      }
+    },
+    {
+      "type": "node",
+      "id": 7545203234,
+      "lat": 28.674214,
+      "lon": 77.17618,
+      "tags": {
+        "name": "Bawasher Hospital",
+        "amenity": "hospital",
+        "addr:postcode": "110052"
+      }
+    },
+    {
+      "type": "node",
+      "id": 8151246223,
+      "lat": 28.66261,
+      "lon": 77.162473,
+      "tags": {
+        "name": "DGD Prem Nagar",
+        "amenity": "hospital"
+      }
+    },
+    {
+      "type": "node",
+      "id": 8151246340,
+      "lat": 28.631171,
+      "lon": 77.217029,
+      "tags": {
+        "name": "Arvind Medicare",
+        "amenity": "hospital",
+        "addr:city": "New Delhi"
+      }
+    },
+    {
+      "type": "node",
+      "id": 8151246349,
+      "lat": 28.626781,
+      "lon": 77.218271,
+      "tags": {
+        "name": "General Williams Hospital",
+        "amenity": "hospital",
+        "addr:city": "New Delhi"
+      }
+    },
+    {
+      "type": "node",
+      "id": 8916577191,
+      "lat": 28.633762,
+      "lon": 77.170049,
+      "tags": {
+        "name": "Sanjay Gandi Hospital",
+        "amenity": "hospital",
+        "operator:type": "government"
+      }
+    },
+    {
+      "type": "node",
+      "id": 9196101613,
+      "lat": 28.655952,
+      "lon": 77.281144,
+      "tags": {
+        "name": "Delhi City, Medical",
+        "amenity": "hospital"
+      }
+    },
+    {
+      "type": "node",
+      "id": 9485904214,
+      "lat": 28.549525,
+      "lon": 77.233784,
+      "tags": {
+        "name": "SCI IVF Hospital",
+        "amenity": "hospital",
+        "healthcare:speciality": "plastic_surgery;chemotherapy;physiotherapy"
+      }
+    },
+    {
+      "type": "node",
+      "id": 10264783705,
+      "lat": 28.569762,
+      "lon": 77.226742,
+      "tags": {
+        "name": "Oncoplus Hospital",
+        "amenity": "hospital"
+      }
+    },
+    {
+      "type": "node",
+      "id": 10945664767,
+      "lat": 28.626769,
+      "lon": 77.209204,
+      "tags": {
+        "name": "Guru Harkrishan Polyclinic Bangla Sahib",
+        "amenity": "hospital",
+        "phone": "011 23340171"
+      }
+    },
+    {
+      "type": "node",
+      "id": 11238406906,
+      "lat": 28.630866,
+      "lon": 77.278331,
+      "tags": {
+        "name": "Patel Hospital",
+        "amenity": "hospital"
+      }
+    },
+    {
+      "type": "node",
+      "id": 11242142952,
+      "lat": 28.549507,
+      "lon": 77.167608,
+      "tags": {
+        "name": "JNU Health Centre",
+        "amenity": "hospital",
+        "emergency": "yes",
+        "operator:type": "government"
+      }
+    },
+    {
+      "type": "node",
+      "id": 11775278179,
+      "lat": 28.548382,
+      "lon": 77.241969,
+      "tags": {
+        "name": "Indian Cancer Institute",
+        "amenity": "hospital"
+      }
+    },
+    {
+      "type": "node",
+      "id": 12052451552,
+      "lat": 28.642004,
+      "lon": 77.204294,
+      "tags": {
+        "name": "Banwari Lal Charitable Trust Diagnostic Centre",
+        "amenity": "hospital"
+      }
+    },
+    {
+      "type": "node",
+      "id": 12441108176,
+      "lat": 28.648545,
+      "lon": 77.238522,
+      "tags": {
+        "name": "Kasturba Hospital",
+        "amenity": "hospital"
+      }
+    },
+    {
+      "type": "node",
+      "id": 13077719600,
+      "lat": 28.645938,
+      "lon": 77.242051,
+      "tags": {
+        "name": "Dr. Shroff Charity Eye Hospital",
+        "amenity": "hospital"
+      }
+    },
+    {
+      "type": "node",
+      "id": 13508394262,
+      "lat": 28.670685,
+      "lon": 77.179495,
+      "tags": {
+        "name": "SRG Speciality Hospital",
+        "amenity": "hospital"
+      }
+    },
+    {
+      "type": "node",
+      "id": 14017793419,
+      "lat": 28.565022,
+      "lon": 77.247757,
+      "tags": {
+        "name": "Pristyn Care Elantis",
+        "amenity": "hospital"
+      }
+    },
+    {
+      "type": "node",
+      "id": 14076163807,
+      "lat": 28.609497,
+      "lon": 77.211697,
+      "tags": {
+        "name": "Jayprakash Infotech",
+        "amenity": "hospital",
+        "addr:street": "sanjay Namr",
+        "addr:city": "ghaziabd",
+        "addr:postcode": "201002"
+      }
+    },
+    {
+      "type": "node",
+      "id": 14131315914,
+      "lat": 28.554073,
+      "lon": 77.244064,
+      "tags": {
+        "name": "R G Hospitals",
+        "amenity": "hospital"
+      }
+    },
+    {
+      "type": "node",
+      "id": 14427444901,
+      "lat": 28.560078,
+      "lon": 77.190986,
+      "tags": {
+        "name": "Center for Sight",
+        "amenity": "hospital",
+        "addr:street": "Safdarjung Enclave"
+      }
+    },
+    {
+      "type": "way",
+      "id": 34404757,
+      "lat": 28.625162,
+      "lon": 77.200936,
+      "tags": {
+        "name": "Dr. Ram Manohar Lohia Hospital",
+        "amenity": "hospital",
+        "addr:postcode": "110001",
+        "contact:phone": "011-22344470;23404040;23365525;23404325"
+      }
+    },
+    {
+      "type": "way",
+      "id": 44316348,
+      "lat": 28.566325,
+      "lon": 77.235217,
+      "tags": {
+        "name": "Moolchand Khairati Ram Hospital",
+        "amenity": "hospital",
+        "emergency": "yes",
+        "addr:postcode": "110024",
+        "phone": "+91 42000102"
+      }
+    },
+    {
+      "type": "way",
+      "id": 80508232,
+      "lat": 28.560214,
+      "lon": 77.273691,
+      "tags": {
+        "name": "Escorts Heart Institute",
+        "amenity": "hospital",
+        "emergency": "yes"
+      }
+    },
+    {
+      "type": "way",
+      "id": 80508236,
+      "lat": 28.562101,
+      "lon": 77.275348,
+      "tags": {
+        "name": "Holy Family Hospital",
+        "amenity": "hospital"
+      }
+    },
+    {
+      "type": "way",
+      "id": 80940708,
+      "lat": 28.662294,
+      "lon": 77.219717,
+      "tags": {
+        "name": "Northern Railway Hospital",
+        "amenity": "hospital",
+        "addr:postcode": "110006",
+        "contact:phone": "9717631546"
+      }
+    },
+    {
+      "type": "way",
+      "id": 158038115,
+      "lat": 28.638552,
+      "lon": 77.189898,
+      "tags": {
+        "name": "Sir Ganga Ram Hospital",
+        "amenity": "hospital",
+        "emergency": "yes",
+        "addr:street": "Sir Ganga Ram Hospital Marg",
+        "addr:postcode": "110060",
+        "contact:phone": "+91 11 3512 5600;+91 11 4225 4000",
+        "beds": "675"
+      }
+    },
+    {
+      "type": "way",
+      "id": 168898336,
+      "lat": 28.568057,
+      "lon": 77.25157,
+      "tags": {
+        "name": "Vimhans",
+        "amenity": "hospital",
+        "emergency": "yes"
+      }
+    },
+    {
+      "type": "way",
+      "id": 206564482,
+      "lat": 28.643611,
+      "lon": 77.179494,
+      "tags": {
+        "name": "Doctor B.L. Kapoor Memorial Hospital",
+        "amenity": "hospital",
+        "emergency": "yes",
+        "addr:postcode": "110005",
+        "phone": "+91-11-3040-3040",
+        "contact:phone": "1130653767",
+        "operator:type": "private"
+      }
+    },
+    {
+      "type": "way",
+      "id": 262439881,
+      "lat": 28.593038,
+      "lon": 77.18116,
+      "tags": {
+        "name": "Primus Super Specialty Hospital",
+        "amenity": "hospital",
+        "addr:postcode": "110021",
+        "contact:phone": "011-66206620"
+      }
+    },
+    {
+      "type": "way",
+      "id": 264247764,
+      "lat": 28.645898,
+      "lon": 77.196078,
+      "tags": {
+        "name": "Ramakrishna Mission T.B.Clinic and Medical Centre",
+        "amenity": "hospital",
+        "addr:street": "Arya Samaj Road",
+        "addr:city": "New Delhi",
+        "addr:postcode": "110055"
+      }
+    },
+    {
+      "type": "way",
+      "id": 265804042,
+      "lat": 28.647014,
+      "lon": 77.169068,
+      "tags": {
+        "name": "Sardar Vallabh Bhai Patel Hospital",
+        "amenity": "hospital",
+        "addr:postcode": "110008",
+        "contact:phone": "25881201"
+      }
+    },
+    {
+      "type": "way",
+      "id": 266888510,
+      "lat": 28.58785,
+      "lon": 77.251516,
+      "tags": {
+        "name": "Tibetan Medical and Astro Institute",
+        "amenity": "hospital",
+        "emergency": "no"
+      }
+    },
+    {
+      "type": "way",
+      "id": 289405078,
+      "lat": 28.638346,
+      "lon": 77.232272,
+      "tags": {
+        "name": "Guru Nanak Eye Hospital",
+        "amenity": "hospital",
+        "addr:postcode": "110002",
+        "contact:phone": "1123235145"
+      }
+    },
+    {
+      "type": "way",
+      "id": 290512003,
+      "lat": 28.675436,
+      "lon": 77.211797,
+      "tags": {
+        "name": "Hindu Rao Hospital",
+        "amenity": "hospital",
+        "addr:postcode": "110007"
+      }
+    },
+    {
+      "type": "way",
+      "id": 294522137,
+      "lat": 28.643499,
+      "lon": 77.224395,
+      "tags": {
+        "name": "Mrs. Girdhar Lal Maternity Hospital",
+        "amenity": "hospital",
+        "addr:postcode": "110002",
+        "contact:phone": "+91 11 2323 1649",
+        "operator:type": "public"
+      }
+    },
+    {
+      "type": "way",
+      "id": 351121261,
+      "lat": 28.565481,
+      "lon": 77.176861,
+      "tags": {
+        "name": "C.G.H.S. Maternity & Gynae Hospital",
+        "amenity": "hospital",
+        "addr:postcode": "110022",
+        "contact:phone": "011-26174490"
+      }
+    },
+    {
+      "type": "way",
+      "id": 352567439,
+      "lat": 28.550925,
+      "lon": 77.200384,
+      "tags": {
+        "name": "Aayana Clinic",
+        "amenity": "hospital"
+      }
+    },
+    {
+      "type": "way",
+      "id": 386327383,
+      "lat": 28.635107,
+      "lon": 77.278091,
+      "tags": {
+        "name": "Government Maternity Hospital, Laxmi Nagar",
+        "amenity": "hospital",
+        "addr:postcode": "110092",
+        "contact:phone": "1122041360"
+      }
+    },
+    {
+      "type": "way",
+      "id": 426529419,
+      "lat": 28.642053,
+      "lon": 77.243667,
+      "tags": {
+        "name": "Chaudhary Eye Centre",
+        "amenity": "hospital",
+        "addr:street": "Ansari Road",
+        "addr:city": "New Delhi",
+        "addr:postcode": "110002",
+        "phone": "+91 97 17 896104",
+        "contact:phone": "1123243717"
+      }
+    },
+    {
+      "type": "way",
+      "id": 454523330,
+      "lat": 28.567195,
+      "lon": 77.204832,
+      "tags": {
+        "name": "Safdarjung Hospital",
+        "amenity": "hospital",
+        "addr:city": "New Delhi",
+        "addr:postcode": "110029",
+        "phone": "+91 011 2616 5060",
+        "operator:type": "government"
+      }
+    },
+    {
+      "type": "way",
+      "id": 464265895,
+      "lat": 28.666389,
+      "lon": 77.214165,
+      "tags": {
+        "name": "Saint Stephen's Hospital",
+        "amenity": "hospital",
+        "addr:postcode": "110054",
+        "contact:phone": "+91 11 2396 6021;+91 11 2396 6022;+91 11 2396 6023;+91 11 2396 6024;+91 11 2396 6025;+91 11 2396 6026;+91 11 2396 6027;+91 11 2397 7930;+91 11 2395 7977;+91 11 2398 3573;+91 11 2398 3580;+91 11 2398 2978;+91 11 2395 8005",
+        "beds": "600"
+      }
+    },
+    {
+      "type": "way",
+      "id": 583665557,
+      "lat": 28.547299,
+      "lon": 77.254665,
+      "tags": {
+        "name": "Triton Hospital",
+        "amenity": "hospital"
+      }
+    },
+    {
+      "type": "way",
+      "id": 764098975,
+      "lat": 28.633057,
+      "lon": 77.280715,
+      "tags": {
+        "name": "Walia Nursing Home",
+        "amenity": "hospital",
+        "addr:postcode": "110092",
+        "contact:phone": "011-22542294"
+      }
+    },
+    {
+      "type": "way",
+      "id": 764108613,
+      "lat": 28.56769,
+      "lon": 77.234007,
+      "tags": {
+        "name": "MCW Defence Colony",
+        "amenity": "hospital",
+        "addr:postcode": "110024"
+      }
+    },
+    {
+      "type": "way",
+      "id": 1097656462,
+      "lat": 28.560494,
+      "lon": 77.207463,
+      "tags": {
+        "name": "HOD Green Park - House Of Diagnostics",
+        "amenity": "hospital",
+        "emergency": "no",
+        "addr:street": "Aurobindo Marg",
+        "addr:city": "New Delhi",
+        "addr:postcode": "110016",
+        "healthcare:speciality": "radiology;pathology;diagnostic_radiology;clinical_pathology",
+        "operator:type": "private"
+      }
+    },
+    {
+      "type": "way",
+      "id": 1153427186,
+      "lat": 28.675337,
+      "lon": 77.190988,
+      "tags": {
+        "name": "Nazar Kanwar Surana Hospital",
+        "amenity": "hospital"
+      }
+    },
+    {
+      "type": "way",
+      "id": 1163845332,
+      "lat": 28.583855,
+      "lon": 77.221757,
+      "tags": {
+        "name": "Palika Maternity Hospital",
+        "amenity": "hospital",
+        "addr:postcode": "110003",
+        "contact:phone": "011- 2465 4902"
+      }
+    },
+    {
+      "type": "way",
+      "id": 1203630504,
+      "lat": 28.663115,
+      "lon": 77.237848,
+      "tags": {
+        "name": "Sant Parmanand Hospital",
+        "amenity": "hospital"
+      }
+    },
+    {
+      "type": "way",
+      "id": 1247152360,
+      "lat": 28.549858,
+      "lon": 77.234,
+      "tags": {
+        "name": "SCI International Hospital",
+        "amenity": "hospital",
+        "healthcare:speciality": "urology;laparoscopy"
+      }
+    },
+    {
+      "type": "way",
+      "id": 1266549560,
+      "lat": 28.56895,
+      "lon": 77.245059,
+      "tags": {
+        "name": "Lajpat Nagar Colony Hospital",
+        "amenity": "hospital"
+      }
+    },
+    {
+      "type": "way",
+      "id": 1290597493,
+      "lat": 28.546773,
+      "lon": 77.249591,
+      "tags": {
+        "name": "Minimal Access Smart Surgery Hospital",
+        "amenity": "hospital"
+      }
+    },
+    {
+      "type": "way",
+      "id": 1354255639,
+      "lat": 28.543232,
+      "lon": 77.203156,
+      "tags": {
+        "name": "MCW Hauz Khas",
+        "amenity": "hospital"
+      }
+    },
+    {
+      "type": "way",
+      "id": 1415192212,
+      "lat": 28.677715,
+      "lon": 77.224226,
+      "tags": {
+        "name": "Sant Parmanand Hospital",
+        "amenity": "hospital",
+        "beds": "153"
+      }
+    }
+  ]
+}

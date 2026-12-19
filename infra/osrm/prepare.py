@@ -1,4 +1,4 @@
-"""Create the compact, redistributable New Delhi demo extract and map layers.
+"""Create the compact, redistributable New Delhi regional extract and map layers.
 Usage: python infra/osrm/prepare.py path/to/NewDelhi.osm.pbf
 Dependency: osmium 4.x. OSM contributors, ODbL 1.0. See NOTICE.md.
 """

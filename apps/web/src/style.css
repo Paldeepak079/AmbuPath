@@ -184,7 +184,7 @@ header {
   filter: drop-shadow(0 4px 12px #315ee944);
 }
 .brand:hover,
-.demo-badge:hover {
+.sources-badge:hover {
   background: none;
 }
 nav,
@@ -240,13 +240,13 @@ button.chosen {
   min-width: 44px;
   padding: 0;
 }
-.demo-badge,
+.sources-badge,
 .subtle {
   background: none;
   border-color: transparent;
   color: var(--sub);
 }
-.demo-badge {
+.sources-badge {
   padding: 0;
 }
 .badge {
@@ -1271,7 +1271,7 @@ summary {
   .top-actions {
     gap: 5px;
   }
-  .demo-badge .badge {
+  .sources-badge .badge {
     font-size: 9px;
     padding: 4px 6px;
   }
@@ -1354,7 +1354,7 @@ summary {
   }
 }
 @media (max-width: 375px) {
-  .demo-badge,
+  .sources-badge,
   .play-title b {
     display: none;
   }
@@ -1404,4 +1404,25 @@ summary {
   :root[data-theme="light"] {
     --panel: #fff;
   }
+}
+.prov-bar {
+  display: flex;
+  height: 10px;
+  border-radius: 999px;
+  overflow: hidden;
+  background: var(--soft);
+  border: 1px solid var(--line);
+}
+.prov-bar i {
+  display: block;
+  height: 100%;
+}
+.prov-bar i.live {
+  background: var(--mint);
+}
+.prov-bar i.sim {
+  background: var(--amber);
+}
+.prov-bar i.stub {
+  background: #a48bff;
 }

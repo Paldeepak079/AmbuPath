@@ -1,12 +1,20 @@
-import { TOTP } from "otpauth";
 import { signText, type Viewer } from "../../../packages/protocol/src/index.ts";
-export type Session = { token: string; me: Viewer; expires: number };
+
+export type Session = {
+  token: string;
+  refresh_token?: string;
+  me: Viewer;
+  expires: number;
+};
+
 export const stored = (): Session | null =>
   JSON.parse(sessionStorage.getItem("ap") || "null");
+
 export function remember(s: Session | null) {
   if (s) sessionStorage.setItem("ap", JSON.stringify(s));
   else sessionStorage.removeItem("ap");
 }
+
 export async function request<T = any>(
   url: string,
   data?: unknown,
@@ -29,20 +37,19 @@ export async function request<T = any>(
       res.status === 401 &&
       token &&
       stored()?.token === token &&
-      url !== "/auth/staff/login"
+      url !== "/auth/staff/login" &&
+      url !== "/auth/refresh"
     )
       window.dispatchEvent(new Event("session-expired"));
     throw Error(result.title || "Request failed");
   }
   return result;
 }
-export function demoLogin(alias: string) {
-  return request<Session>("/auth/staff/login", {
-    email: alias + "@demo.local",
-    password: "DelhiDemo!26",
-    otp: new TOTP({ secret: "JBSWY3DPEHPK3PXP" }).generate(),
-  });
+
+export function staffLogin(email: string, password: string, otp: string) {
+  return request<Session>("/auth/staff/login", { email, password, otp });
 }
+
 export async function keypair(vehicle: string): Promise<CryptoKeyPair> {
   const open = indexedDB.open("ap-keys", 1);
   open.onupgradeneeded = () => open.result.createObjectStore("units");
@@ -71,6 +78,7 @@ export async function keypair(vehicle: string): Promise<CryptoKeyPair> {
   });
   return pair;
 }
+
 export async function signed(
   vehicle: string,
   device: string,
@@ -93,6 +101,7 @@ export async function signed(
     .replace(/=+$/, "");
   return { device_id: device, nonce, ts, signature };
 }
+
 export function seconds(n: number) {
   return (
     Math.floor(n / 60)
@@ -104,12 +113,15 @@ export function seconds(n: number) {
       .padStart(2, "0")
   );
 }
+
 export function km(n: number) {
   return n >= 1000 ? (n / 1000).toFixed(1) + " km" : Math.round(n) + " m";
 }
+
 export const label = (s: string) =>
   s
     .toLowerCase()
     .replaceAll("_", " ")
     .replace(/^./, (x) => x.toUpperCase());
+
 export type Do = (fn: () => Promise<unknown>, ok?: string) => Promise<void>;

@@ -22,8 +22,15 @@ export const packs = {
   hi: { lang: "hi-IN", strings: hi },
 };
 export type Language = keyof typeof packs;
-export const message = (a: Alert, lang: Language) =>
-  packs[lang].strings[a.stage === "A2" ? a.dir : a.stage];
+export const message = (a: Alert, lang: Language) => {
+  const base = packs[lang].strings[a.stage === "A2" ? a.dir : a.stage];
+  if ((a.convoyCount ?? 1) > 1 && a.stage !== "CLEAR") {
+    return lang === "hi"
+      ? `${a.convoyCount} एम्बुलेंस आ रही हैं। ${base}`
+      : `${a.convoyCount} ambulances approaching. ${base}`;
+  }
+  return base;
+};
 export function speak(value: string, lang: Language, onError: () => void) {
   if (!("speechSynthesis" in window)) {
     onError();

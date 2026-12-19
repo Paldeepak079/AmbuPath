@@ -1,5 +1,5 @@
 {
-  "name": "AmbuPath · New Delhi simulation",
+  "name": "AmbuPath · Emergency Response Coordination",
   "short_name": "AmbuPath",
   "start_url": "/",
   "scope": "/",
@@ -26,12 +26,12 @@
       "url": "/?view=crew"
     },
     {
-      "name": "Driver",
+      "name": "Driver Mode",
       "url": "/?view=driver"
     },
     {
       "name": "Hospital",
-      "url": "/?view=hospital1"
+      "url": "/?view=hospital"
     },
     {
       "name": "Dispatch",

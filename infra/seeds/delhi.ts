@@ -5,14 +5,24 @@ import type {
   Role,
 } from "../../packages/protocol/src/index.ts";
 import { base } from "../../packages/protocol/src/index.ts";
+
+export const uuid = (n: number) =>
+  "00000000-0000-4000-8000-" + String(n).padStart(12, "0");
+
+/** Role templates used when optional local bootstrap accounts are explicitly enabled via env vars. */
 export const staff: [string, Role, string][] = [
-  ["admin", "ADMIN", "Anika · Admin"],
-  ["sim", "SIM_OPERATOR", "Dev · Simulation"],
-  ["dispatch", "DISPATCHER", "Kavita · Dispatch"],
-  ["crew", "AMBULANCE_CREW", "Ravi · Crew"],
-  ["supervisor", "AUTHORITY_SUPERVISOR", "Rao · Supervisor"],
-  ["audit", "AUDITOR", "Sana · Audit"],
+  ["admin", "ADMIN", "Platform Admin"],
+  ["sim", "SIM_OPERATOR", "Simulation Operator"],
+  ["dispatch", "DISPATCHER", "Control Room Dispatcher"],
+  ["crew", "AMBULANCE_CREW", "Ambulance Crew"],
+  ["supervisor", "AUTHORITY_SUPERVISOR", "Authority Supervisor"],
+  ["audit", "AUDITOR", "Compliance Auditor"],
 ];
+
+/**
+ * Optional simulation-only hospital fixtures around New Delhi.
+ * Not loaded in production (`APP_ENV=production`). Import real facilities via `infra/data/import-hospitals.ts`.
+ */
 const facilities: [string, number, number, string][] = [
   [
     "Central City Medical",
@@ -42,8 +52,7 @@ const facilities: [string, number, number, string][] = [
   ["Defence Colony Care", 77.2322, 28.5706, "OBSTETRICS PEDIATRIC_ER"],
   ["Yamuna Clinical Centre", 77.2595, 28.621, "ICU CT CATH_LAB"],
 ];
-export const uuid = (n: number) =>
-  "00000000-0000-4000-8000-" + String(n).padStart(12, "0");
+
 export const hospitals: Hospital[] = facilities.map(
   ([name, x, y, caps], i) => ({
     id: uuid(100 + i),
@@ -54,11 +63,15 @@ export const hospitals: Hospital[] = facilities.map(
     available: i === 0 ? 8 : (i * 5) % 9,
     icu: 3 + (i % 4),
     vents: 2 + (i % 3),
+    nicu: caps.includes("NICU") ? 2 + (i % 2) : 0,
+    ot: 1 + (i % 3),
     updated: Date.now() - i * 90000,
     divert: false,
+    diversionByComplaint: {},
     provenance: "SIMULATED",
   }),
 );
+
 const depots: Point[] = [
   base,
   [77.189, 28.642],
@@ -71,10 +84,10 @@ const depots: Point[] = [
   [77.257, 28.62],
   [77.233, 28.574],
 ];
+
 export const fleet: Vehicle[] = depots.map((point, i) => ({
   id: uuid(200 + i),
   point,
   call: "AMB-" + String(i + 1).padStart(2, "0"),
+  provenance: "SIMULATED",
 }));
-export const demoPassword = "DelhiDemo!26";
-export const demoSecret = "JBSWY3DPEHPK3PXP";

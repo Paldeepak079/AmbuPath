@@ -72,11 +72,17 @@ export async function travelTimes(
   a: Point,
   targets: { id: string; point: Point }[],
 ) {
-  const path = [a, ...targets.map((h) => h.point)]
-    .map((p) => p.join(","))
-    .join(";");
-  const result = await request("/table/v1/driving/" + path + "?sources=0");
-  return Object.fromEntries(
-    targets.map((h, i) => [h.id, result.durations[0][i + 1] ?? Infinity]),
-  );
+  const out: Record<string, number> = {};
+  const chunkSize = 80;
+  for (let i = 0; i < targets.length; i += chunkSize) {
+    const slice = targets.slice(i, i + chunkSize);
+    const path = [a, ...slice.map((h) => h.point)]
+      .map((p) => p.join(","))
+      .join(";");
+    const result = await request("/table/v1/driving/" + path + "?sources=0");
+    slice.forEach((h, idx) => {
+      out[h.id] = result.durations[0][idx + 1] ?? Infinity;
+    });
+  }
+  return out;
 }

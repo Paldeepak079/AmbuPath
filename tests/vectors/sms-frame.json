@@ -1,0 +1,57 @@
+{
+  "protocol": "AP1",
+  "alg": "ES256",
+  "note": "Public verification test vectors only (generated with ephemeral key pair).",
+  "publicKeyJwk": {
+    "kty": "EC",
+    "x": "SwD0wjz2dPCzSsZB-irPZs0TIuBajU2sgeF0nFsejz0",
+    "y": "KwaOXdDLmaak3CupCvte9KbhPbhtcXvdYRGDq6BUmB8",
+    "crv": "P-256"
+  },
+  "vectors": [
+    {
+      "name": "POSITION",
+      "device": 42,
+      "incident": 1001,
+      "now": 1766159762,
+      "frame": "AP1.AQEAAAAqAAAAAWlFdZIBtNl6BJpmyABvALQAAAPpAQF7FaLnqZyMMs5FOcO7as-7d1Qx7cgFez3p1mIhlyA_9KMO-WEXLQBm1rVzGHzanDT-2_u0gtU3ey3n_NuWxwnK",
+      "expected": {
+        "type": 1,
+        "count": 1
+      }
+    },
+    {
+      "name": "STATUS",
+      "device": 42,
+      "incident": 1001,
+      "now": 1766159762,
+      "frame": "AP1.AQIAAAAqAAAAAmlFdZIBtNl6BJpmyABvALQAAAPpAgG-s8xefZ82G3kTqndQzzklfMVKIAopR8unHcDoIwU0nhXmKqSng6kKRVrqnBv3XO4PZZ9ph4ITftGhgJ6v-Ajh",
+      "expected": {
+        "type": 2,
+        "count": 2
+      }
+    },
+    {
+      "name": "ACTIVATION",
+      "device": 42,
+      "incident": 1001,
+      "now": 1766159762,
+      "frame": "AP1.AQMAAAAqAAAAA2lFdZIBtNl6BJpmyABvALQAAAPpAQGsrx7lUtfUNmGAZ_-OCm6lVTWPG257LCeUVvx5KTrrb8xfMBWSeAUj3-8ZX-Gwn0Bd2afUONnv20V04zkATPGp",
+      "expected": {
+        "type": 3,
+        "count": 3
+      }
+    },
+    {
+      "name": "TRIAGE_CODE",
+      "device": 42,
+      "incident": 1001,
+      "now": 1766159762,
+      "frame": "AP1.AQQAAAAqAAAABGlFdZIBAwUCAAEAAAPpYF4SXw0AAACk8VBoN-8TS7Bvzqzs9qDFz3sqwFOYcfdG4psCsNzxpZb9_BWPiogLD2GNuvDMunZjhHNUc9uU4X8Lr_7JQeCh",
+      "expected": {
+        "type": 4,
+        "count": 4
+      }
+    }
+  ]
+}

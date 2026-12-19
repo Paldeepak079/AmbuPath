@@ -1,5 +1,6 @@
-const prefix = "ambupath-app-",
-  cache = prefix + "v2";
+const prefix = "ambupath-app-";
+const cache = prefix + "v3";
+
 self.addEventListener("install", (e) =>
   e.waitUntil(
     (async () => {
@@ -22,6 +23,7 @@ self.addEventListener("install", (e) =>
     })(),
   ),
 );
+
 self.addEventListener("activate", (e) =>
   e.waitUntil(
     (async () => {
@@ -31,13 +33,47 @@ self.addEventListener("activate", (e) =>
     })(),
   ),
 );
+
+self.addEventListener("push", (e) => {
+  const data = (() => {
+    try {
+      return e.data ? e.data.json() : {};
+    } catch {
+      return { body: e.data ? e.data.text() : "Ambulance approaching ahead." };
+    }
+  })();
+  e.waitUntil(
+    self.registration.showNotification(data.title || "AmbuPath Alert", {
+      body: data.body || "Plan to give way safely. Follow traffic rules.",
+      tag: data.tag || data.leg || "ambupath-alert",
+      icon: "/icon-192.png",
+      requireInteraction: data.stage === "A2" || data.stage === "A3",
+      data: { url: "/?view=driver" },
+    }),
+  );
+});
+
+self.addEventListener("notificationclick", (e) => {
+  e.notification.close();
+  const target = e.notification.data?.url || "/?view=driver";
+  e.waitUntil(
+    self.clients.matchAll({ type: "window" }).then((clients) => {
+      for (const client of clients) {
+        if ("focus" in client) return client.focus();
+      }
+      return self.clients.openWindow(target);
+    }),
+  );
+});
+
 self.addEventListener("fetch", (e) => {
   const u = new URL(e.request.url);
   if (
     e.request.method !== "GET" ||
     u.origin !== location.origin ||
     u.pathname.startsWith("/api/") ||
-    u.pathname.startsWith("/ws/")
+    u.pathname.startsWith("/ws/") ||
+    u.pathname.startsWith("/webhooks/")
   )
     return;
   if (u.pathname === "/") {

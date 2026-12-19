@@ -1,9 +1,9 @@
-name: AmbuPath prototype
+name: AmbuPath CI
 on: [push, pull_request]
 permissions:
   contents: read
 jobs:
-  prototype:
+  verify:
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
@@ -16,9 +16,27 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: pnpm typecheck && pnpm lint && pnpm test && pnpm build
       - run: pnpm audit --prod --audit-level high
+      - name: Generate ephemeral CI test credentials
+        run: |
+          PW="Ci-$(openssl rand -hex 12)"
+          TOTP="$(node -e "import('otpauth').then(m => console.log(new m.Secret({size:20}).base32))")"
+          echo "::add-mask::$PW"
+          echo "::add-mask::$TOTP"
+          {
+            echo "APP_ENV=development"
+            echo "ALLOW_SIMULATION=true"
+            echo "SEED_SIMULATION=true"
+            echo "SEED_EMAIL_DOMAIN=ci.local"
+            echo "SEED_STAFF_PASSWORD=$PW"
+            echo "SEED_STAFF_TOTP_SECRET=$TOTP"
+            echo "TEST_EMAIL_DOMAIN=ci.local"
+            echo "TEST_STAFF_PASSWORD=$PW"
+            echo "TEST_STAFF_TOTP_SECRET=$TOTP"
+            echo "SMS_WEBHOOK_SECRET=$(openssl rand -hex 32)"
+          } >> "$GITHUB_ENV"
       - run: docker compose up -d --build
       - run: node tests/ready.mjs
-      - run: pnpm integration && pnpm sim
+      - run: pnpm integration && pnpm security && pnpm sim
       - run: docker compose exec -T postgres createdb -U ambupath ambupath_scenarios
       - run: PGDATABASE=ambupath_scenarios KEY_DIR=.artifacts/scenario-keys pnpm exec tsx tests/scenarios.ts
       - run: pnpm exec playwright install --with-deps chromium

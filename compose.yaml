@@ -3,22 +3,22 @@ services:
   postgres:
     image: postgis/postgis:16-3.5
     environment:
-      POSTGRES_USER: ambupath
-      POSTGRES_DB: ambupath
+      POSTGRES_USER: ${DB_USER:-ambupath}
+      POSTGRES_DB: ${DB_NAME:-ambupath}
       POSTGRES_PASSWORD: ${DB_PASSWORD:-ambupath_local}
     ports: ["127.0.0.1:${DB_PORT:-55432}:5432"]
     volumes: ["pg:/var/lib/postgresql/data"]
     healthcheck:
-      test: ["CMD-SHELL","pg_isready -U ambupath"]
+      test: ["CMD-SHELL", "pg_isready -U ${DB_USER:-ambupath}"]
       interval: 3s
       timeout: 3s
       retries: 30
   redis:
     image: redis:7-alpine
-    command: ["redis-server","--save","","--appendonly","no"]
+    command: ["redis-server", "--save", "", "--appendonly", "no"]
     ports: ["127.0.0.1:${REDIS_PORT:-56379}:6379"]
     healthcheck:
-      test: ["CMD","redis-cli","ping"]
+      test: ["CMD", "redis-cli", "ping"]
       interval: 3s
       timeout: 2s
       retries: 20
@@ -35,7 +35,11 @@ services:
           cp /input/delhi.osm.pbf delhi.osm.pbf
           osrm-extract -t 2 -p /opt/car.lua delhi.osm.pbf
           osrm-partition -t 2 delhi.osrm
-          osrm-customize -t 2 delhi.osrm
+          if [ -f /input/speeds.csv ]; then
+            osrm-customize -t 2 --segment-speed-file /input/speeds.csv delhi.osrm
+          else
+            osrm-customize -t 2 delhi.osrm
+          fi
           cp delhi.osm.pbf ready.pbf
         fi
         exec osrm-routed --algorithm mld -t 2 delhi.osrm
@@ -43,20 +47,38 @@ services:
   app:
     build: .
     depends_on:
-      postgres: {condition: service_healthy}
-      redis: {condition: service_healthy}
-      osrm: {condition: service_started}
+      postgres: { condition: service_healthy }
+      redis: { condition: service_healthy }
+      osrm: { condition: service_started }
     ports: ["127.0.0.1:${WEB_PORT:-4173}:4173"]
     environment:
       PGHOST: postgres
-      PGUSER: ambupath
+      PGUSER: ${DB_USER:-ambupath}
       PGPASSWORD: ${DB_PASSWORD:-ambupath_local}
-      PGDATABASE: ambupath
+      PGDATABASE: ${DB_NAME:-ambupath}
       PGPORT: "5432"
       REDIS_URL: redis://redis:6379
       OSRM_URL: http://osrm:5000
       HOST: 0.0.0.0
-      DEMO_MODE: "true"
+      APP_ENV: ${APP_ENV:-development}
+      REGION_NAME: ${REGION_NAME:-New Delhi}
+      ALLOW_SIMULATION: ${ALLOW_SIMULATION:-true}
+      SEED_SIMULATION: ${SEED_SIMULATION:-false}
+      SEED_EMAIL_DOMAIN: ${SEED_EMAIL_DOMAIN:-ambupath.local}
+      SEED_STAFF_PASSWORD: ${SEED_STAFF_PASSWORD:-}
+      SEED_STAFF_TOTP_SECRET: ${SEED_STAFF_TOTP_SECRET:-}
+      BOOTSTRAP_ADMIN_EMAIL: ${BOOTSTRAP_ADMIN_EMAIL:-}
+      BOOTSTRAP_ADMIN_NAME: ${BOOTSTRAP_ADMIN_NAME:-Platform Admin}
+      BOOTSTRAP_ADMIN_PASSWORD: ${BOOTSTRAP_ADMIN_PASSWORD:-}
+      BOOTSTRAP_ADMIN_TOTP_SECRET: ${BOOTSTRAP_ADMIN_TOTP_SECRET:-}
+      MASTER_KEY_HEX: ${MASTER_KEY_HEX:-}
+      SMS_WEBHOOK_SECRET: ${SMS_WEBHOOK_SECRET:-}
+      SMS_GATEWAY_URL: ${SMS_GATEWAY_URL:-}
+      SMS_GATEWAY_API_KEY: ${SMS_GATEWAY_API_KEY:-}
+      VAPID_PUBLIC_KEY: ${VAPID_PUBLIC_KEY:-}
+      VAPID_PRIVATE_KEY: ${VAPID_PRIVATE_KEY:-}
+      VAPID_SUBJECT: ${VAPID_SUBJECT:-mailto:ops@ambupath.local}
+      REDIS_PUBSUB: ${REDIS_PUBSUB:-false}
     volumes: ["${AP_KEYS:-keys}:/app/.data"]
     restart: on-failure:3
 volumes:

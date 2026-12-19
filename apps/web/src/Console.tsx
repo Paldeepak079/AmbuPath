@@ -8,7 +8,6 @@ import {
   MapPin,
   Radio,
   RefreshCcw,
-  Settings2,
   ShieldCheck,
   Activity,
   Play,
@@ -22,6 +21,8 @@ import {
   Hospital as Cross,
   Maximize2,
   SlidersHorizontal,
+  LockKeyhole,
+  TriangleAlert,
 } from "lucide-react";
 import {
   scenes,
@@ -37,7 +38,8 @@ import {
 } from "../../../packages/protocol/src/index.ts";
 import { length } from "../../../packages/core/src/geo.ts";
 import { km, seconds, label, request, type Do } from "./client";
-export function Badge({ children = "Simulation" }: { children?: ReactNode }) {
+
+export function Badge({ children = "LIVE" }: { children?: ReactNode }) {
   return (
     <span className="badge">
       <span className="dot" />
@@ -45,6 +47,7 @@ export function Badge({ children = "Simulation" }: { children?: ReactNode }) {
     </span>
   );
 }
+
 export function Metric({
   title,
   value,
@@ -62,6 +65,7 @@ export function Metric({
     </div>
   );
 }
+
 export function Timeline({ t }: { t: Trip }) {
   return (
     <div className="timeline">
@@ -75,6 +79,7 @@ export function Timeline({ t }: { t: Trip }) {
     </div>
   );
 }
+
 export function RouteList({
   route,
   from,
@@ -98,21 +103,103 @@ export function RouteList({
     </div>
   );
 }
+
+export function DataSourcesPanel() {
+  const [info, set] = useState<{
+    LIVE: string[];
+    SIMULATED: string[];
+    STUBBED: string[];
+  } | null>(null);
+  const [err, fail] = useState("");
+  useEffect(() => {
+    request("/provenance")
+      .then(set)
+      .catch((e) => fail((e as Error).message));
+  }, []);
+  if (err) return <p className="warning note">{err}</p>;
+  if (!info) return <p>Loading subsystem provenance…</p>;
+  const total =
+    info.LIVE.length + info.SIMULATED.length + info.STUBBED.length || 1;
+  return (
+    <div className="stack">
+      <p className="note">
+        <ShieldCheck />
+        Advisory coordination platform. Every subsystem reports its live
+        integration status honestly.
+      </p>
+      <div className="prov-bar" aria-label="Subsystem provenance breakdown">
+        <i
+          className="live"
+          style={{ width: `${(100 * info.LIVE.length) / total}%` }}
+        />
+        <i
+          className="sim"
+          style={{ width: `${(100 * info.SIMULATED.length) / total}%` }}
+        />
+        <i
+          className="stub"
+          style={{ width: `${(100 * info.STUBBED.length) / total}%` }}
+        />
+      </div>
+      <small>
+        {info.LIVE.length} LIVE · {info.SIMULATED.length} SIMULATED ·{" "}
+        {info.STUBBED.length} UNCONFIGURED
+      </small>
+      <h3>Live components</h3>
+      <div className="chips">
+        {info.LIVE.map((x) => (
+          <span key={x}>{x}</span>
+        ))}
+      </div>
+      {info.SIMULATED.length > 0 && (
+        <>
+          <h3>Simulated</h3>
+          <div className="chips">
+            {info.SIMULATED.map((x) => (
+              <span key={x}>{x}</span>
+            ))}
+          </div>
+        </>
+      )}
+      {info.STUBBED.length > 0 && (
+        <>
+          <h3>External integrations awaiting credentials</h3>
+          <div className="chips">
+            {info.STUBBED.map((x) => (
+              <span key={x}>{x}</span>
+            ))}
+          </div>
+        </>
+      )}
+      <small>
+        Browser voice and geolocation operate in the foreground only. See{" "}
+        <code>LIMITATIONS.md</code> and <code>DATA_SOURCES.md</code> for
+        production requirements and open dataset sources.
+      </small>
+    </div>
+  );
+}
+
 export function Intro({
   route,
-  run,
-  login,
-  settings,
+  regionName,
+  allowSimulation,
+  openLogin,
+  openDriver,
+  openSim,
 }: {
   route?: Route;
-  run: () => void;
-  login: (a: string) => void;
-  settings: () => void;
+  regionName: string;
+  allowSimulation: boolean;
+  openLogin: () => void;
+  openDriver: () => void;
+  openSim: () => void;
 }) {
   return (
     <section className="intro">
       <div className="eyebrow">
-        <span className="pulse" /> NEW DELHI <b> / </b> SIMULATION LAB
+        <span className="pulse" /> {regionName.toUpperCase()} <b> / </b>{" "}
+        EMERGENCY COORDINATION
       </div>
       <h1>
         Emergency
@@ -120,8 +207,9 @@ export function Intro({
         response<span>.</span>
       </h1>
       <p>
-        Follow an ambulance from dispatch to handover. See how drivers get
-        advance notice and hospitals prepare for arrival.
+        Coordinate ambulances from dispatch to hospital handover with
+        cryptographically signed advance alerts and privacy-preserving corridor
+        presence.
       </p>
       <div className="card preview">
         <div className="row">
@@ -129,48 +217,51 @@ export function Intro({
             <span className="tile">
               <Ambulance />
             </span>{" "}
-            Guided response
+            Live corridor routing
           </strong>
-          <Badge>SIM</Badge>
+          <Badge>OSRM</Badge>
         </div>
         {route ? (
-          <RouteList route={route} from="Safdarjung" to="Barakhamba Road" />
+          <RouteList route={route} from="Origin depot" to="Barakhamba Road" />
         ) : (
-          <p>Preparing local road route…</p>
+          <p>Loading road routing engine…</p>
         )}
-        <button className="primary wide lg" onClick={run} disabled={!route}>
-          <Play size={18} fill="currentColor" />
-          Start demo <ArrowRight className="push" />
+        <button className="primary wide lg" onClick={openLogin}>
+          <LockKeyhole size={18} />
+          Staff sign in <ArrowRight className="push" />
         </button>
-        <button className="subtle wide" onClick={settings}>
-          <Settings2 />
-          Configure simulation
+        <button className="subtle wide" onClick={openDriver}>
+          <Volume2 />
+          Open Driver Mode (Anonymous)
         </button>
       </div>
-      <div className="divider">OR OPEN A WORKSPACE</div>
       <div className="grid2">
-        {(
-          [
-            ["dispatch", Radio, "Dispatcher"],
-            ["crew", Ambulance, "Ambulance"],
-            ["driver", Volume2, "Driver"],
-            ["hospital1", Cross, "Hospital"],
-          ] as const
-        ).map(([name, Icon, title]) => (
-          <button key={name} className="choice" onClick={() => login(name)}>
-            <Icon />
-            {title}
-            <ArrowUpRight className="push" />
-          </button>
-        ))}
+        <button className="choice" onClick={openLogin}>
+          <Radio />
+          Dispatch / Crew
+          <ArrowUpRight className="push" />
+        </button>
+        <button className="choice" onClick={openLogin}>
+          <Cross />
+          Hospital Portal
+          <ArrowUpRight className="push" />
+        </button>
       </div>
+      {allowSimulation && (
+        <button className="subtle wide" onClick={openSim}>
+          <Activity />
+          Configure simulation lab
+        </button>
+      )}
       <p className="fine">
         <ShieldCheck />
-        Local demo accounts only. No emergency service is contacted.
+        MFA-protected staff access · ES256 signed alerts · no durable civilian
+        location storage.
       </p>
     </section>
   );
 }
+
 export function TripSelect({
   state,
   trip,
@@ -199,6 +290,7 @@ export function TripSelect({
     </select>
   );
 }
+
 export function Control({
   t,
   state,
@@ -207,6 +299,7 @@ export function Control({
   create,
   select,
   tools,
+  allowSimulation,
 }: {
   t?: Trip;
   state: State;
@@ -215,9 +308,10 @@ export function Control({
   create: () => void;
   select: (id: string) => void;
   tools: () => void;
+  allowSimulation: boolean;
 }) {
-  const role = state.me.role,
-    can = simRoles.includes(role);
+  const role = state.me.role;
+  const can = simRoles.includes(role) && allowSimulation;
   const [detail, tab] = useState("Activity");
   const cmd = (action: string) =>
     act(() => request("/incidents/" + t!.id + "/" + action, {}));
@@ -230,7 +324,7 @@ export function Control({
           {role === "DISPATCHER"
             ? "Dispatch desk"
             : can
-              ? "Simulation"
+              ? "Operations & sim"
               : "Command centre"}
         </h2>
         <button
@@ -243,8 +337,8 @@ export function Control({
       </div>
       <div className="row">
         <span className="muted">
-          {state.active} active · {state.fleet.length - state.active} units
-          available
+          {state.active} active ·{" "}
+          {Math.max(0, state.fleet.length - state.active)} units available
         </span>
         {role === "DISPATCHER" && (
           <button className="primary" onClick={create}>
@@ -264,8 +358,8 @@ export function Control({
           <h3>Ready for dispatch</h3>
           <p>
             {can
-              ? "Choose a scenario to start an automated response."
-              : "Assigned incidents and requests appear here."}
+              ? "Create an incident or start a scenario validation run."
+              : "Assigned incidents and activation requests appear here."}
           </p>
         </div>
       ) : (
@@ -278,7 +372,7 @@ export function Control({
                 </span>
                 <b>{unit?.call}</b>
               </span>
-              <Badge>{t.auto ? "AUTO SIM" : "MANUAL SIM"}</Badge>
+              <Badge>{t.auto ? "SIM" : t.provenance}</Badge>
             </div>
             <div className="row mt">
               <small>{t.ref}</small>
@@ -330,6 +424,7 @@ export function Control({
               <p className="icontext">
                 <Cross />
                 {destination?.name || "Hospital"} · {label(t.ack)}
+                {t.ackMethod === "SMS" ? " (SMS)" : ""}
               </p>
             )}
             <div className="metrics">
@@ -348,7 +443,7 @@ export function Control({
           <div className="card alerts">
             <div className="row">
               <h3>Driver alerts</h3>
-              <Badge>SIM</Badge>
+              <Badge>{t.provenance}</Badge>
             </div>
             <div className="metrics">
               {(["A1", "A2", "A3", "CLEAR"] as const).map((a, i) => (
@@ -367,7 +462,7 @@ export function Control({
               rel="noopener noreferrer"
               href="/?view=driver"
             >
-              Open demo driver in a new tab <ArrowUpRight />
+              Open Driver Mode in a new tab <ArrowUpRight />
             </a>
           )}
           <div className="tabs">
@@ -396,22 +491,24 @@ export function Control({
                   </div>
                 ))}
               <small>
-                OSRM · {t.posteriors.length} candidate route(s) · model weights{" "}
+                OSRM · {t.posteriors.length} candidate route(s) · weights{" "}
                 {t.posteriors.map((p) => Math.round(p * 100) + "%").join(" / ")}
               </small>
             </div>
           ) : (
             <div className="stack">
-              <p>OpenStreetMap roads · local OSRM routing</p>
+              <p>OpenStreetMap roads · self-hosted OSRM routing</p>
               <p>
-                Traffic, GPS, alerts, facilities and SMS delivery are simulated.
-                Results depend on the selected assumptions.
+                Provenance: <b>{t.provenance}</b> · Rules v{t.version} ·{" "}
+                {t.mode}
               </p>
-              <p>
-                {scenarioNames[t.scenario - 1]} · Seed {t.seed} · Rules v
-                {t.version} · {t.mode}
-              </p>
-              <p>Signed SMS frames received · {t.sms}</p>
+              {t.auto && (
+                <p>
+                  {scenarioNames[t.scenario - 1]} · Seed {t.seed} ·
+                  model-conditional run
+                </p>
+              )}
+              <p>Verified SMS frames received · {t.sms}</p>
             </div>
           )}
           {role === "DISPATCHER" && !t.auto && !ended(t.phase) && (
@@ -430,6 +527,7 @@ export function Control({
     </>
   );
 }
+
 export function Playback({
   t,
   act,
@@ -456,7 +554,7 @@ export function Playback({
     <div className="playback glass">
       {faults && (
         <div className="faults glass">
-          <strong>Simulate a fault</strong>
+          <strong>Inject fault</strong>
           {(
             [
               ["link", "Data link down", WifiOff],
@@ -540,14 +638,15 @@ export function Playback({
     </div>
   );
 }
+
 export function Setup({
   start,
 }: {
   start: (scenario: number, seed: number, mode: string) => void;
 }) {
-  const [which, choose] = useState(1),
-    [seed, change] = useState(42),
-    [mode, set] = useState("AMBUPATH");
+  const [which, choose] = useState(1);
+  const [seed, change] = useState(42);
+  const [mode, set] = useState("AMBUPATH");
   return (
     <form
       className="stack"
@@ -586,8 +685,8 @@ export function Setup({
       </label>
       <p className="note">
         <Activity />
-        Model-conditional results. Driver participation and yielding are
-        assumptions. No public alerts are sent.
+        Simulation results are model-conditional and depend on stated
+        assumptions.
       </p>
       <button className="primary lg">
         <Play />
@@ -596,30 +695,83 @@ export function Setup({
     </form>
   );
 }
+
 export function IncidentForm({
   state,
   create,
 }: {
   state: State;
-  create: (scene: number, unit: string) => void;
+  create: (payload: {
+    scene?: number;
+    location?: [number, number];
+    address?: string;
+    ambulance: string;
+  }) => void;
 }) {
   const available = state.fleet.filter(
     (u) => !state.trips.some((t) => t.ambulance === u.id && !ended(t.phase)),
   );
-  const [scene, choose] = useState(0),
-    [unit, pick] = useState(available[0]?.id);
+  const [useCustom, toggleCustom] = useState(false);
+  const [scene, choose] = useState(0);
+  const [lat, setLat] = useState("28.6294");
+  const [lon, setLon] = useState("77.2277");
+  const [address, setAddress] = useState("");
+  const [unit, pick] = useState(available[0]?.id ?? "");
+
   return (
     <div className="stack">
-      <label>
-        Incident location
-        <select value={scene} onChange={(e) => choose(+e.target.value)}>
-          {scenes.map((s, i) => (
-            <option value={i} key={s.name}>
-              {s.name}
-            </option>
-          ))}
-        </select>
+      <label className="check">
+        <input
+          type="checkbox"
+          checked={useCustom}
+          onChange={(e) => toggleCustom(e.target.checked)}
+        />
+        Enter custom coordinates / address
       </label>
+      {useCustom ? (
+        <>
+          <div className="grid2">
+            <label>
+              Latitude
+              <input
+                type="number"
+                step="0.00001"
+                value={lat}
+                onChange={(e) => setLat(e.target.value)}
+              />
+            </label>
+            <label>
+              Longitude
+              <input
+                type="number"
+                step="0.00001"
+                value={lon}
+                onChange={(e) => setLon(e.target.value)}
+              />
+            </label>
+          </div>
+          <label>
+            Address / landmark
+            <input
+              type="text"
+              placeholder="e.g. Ring Road near AIIMS flyover"
+              value={address}
+              onChange={(e) => setAddress(e.target.value)}
+            />
+          </label>
+        </>
+      ) : (
+        <label>
+          Corridor location
+          <select value={scene} onChange={(e) => choose(+e.target.value)}>
+            {scenes.map((s, i) => (
+              <option value={i} key={s.name}>
+                {s.name}
+              </option>
+            ))}
+          </select>
+        </label>
+      )}
       <label>
         Available ambulance
         <select value={unit} onChange={(e) => pick(e.target.value)}>
@@ -637,7 +789,17 @@ export function IncidentForm({
       <button
         className="primary"
         disabled={!unit}
-        onClick={() => create(scene, unit)}
+        onClick={() =>
+          create(
+            useCustom
+              ? {
+                  location: [Number(lon), Number(lat)],
+                  address: address.trim() || undefined,
+                  ambulance: unit,
+                }
+              : { scene, ambulance: unit },
+          )
+        }
       >
         Create & assign
         <ArrowRight />
@@ -645,17 +807,33 @@ export function IncidentForm({
     </div>
   );
 }
+
 export function PlaceDetails({ h }: { h: Hospital }) {
+  const activeDiverts = Object.entries(h.diversionByComplaint ?? {})
+    .filter(([, v]) => v)
+    .map(([k]) => label(k));
   return (
     <div className="stack">
       <div className="row">
-        <Badge>SIM</Badge>
-        <span>{h.divert ? "On diversion" : "Receiving"}</span>
+        <Badge>{h.provenance}</Badge>
+        <span>
+          {h.divert
+            ? "On full diversion"
+            : activeDiverts.length
+              ? `Diverting: ${activeDiverts.join(", ")}`
+              : "Receiving"}
+        </span>
       </div>
+      {h.address && <small>{h.address}</small>}
+      {h.phone && <small>Emergency desk: {h.phone}</small>}
       <div className="metrics">
         <Metric title="ED bays" value={h.available + "/" + h.total} />
         <Metric title="ICU beds" value={h.icu} />
         <Metric title="Ventilators" value={h.vents} />
+      </div>
+      <div className="metrics">
+        <Metric title="NICU" value={h.nicu ?? 0} />
+        <Metric title="OT" value={h.ot ?? 0} />
       </div>
       <div className="chips">
         {h.caps.map((c) => (
@@ -663,30 +841,38 @@ export function PlaceDetails({ h }: { h: Hospital }) {
         ))}
       </div>
       <small>
-        Updated {Math.max(0, Math.floor((Date.now() - h.updated) / 60000))}{" "}
-        minutes ago · Fictional facility
+        {h.updated > 0
+          ? `Updated ${Math.max(0, Math.floor((Date.now() - h.updated) / 60000))} min ago`
+          : "Capacity unverified — awaiting hospital update"}
+        {h.sourceLicense ? ` · ${h.sourceLicense}` : ""}
       </small>
     </div>
   );
 }
+
 export function Management({ state, act }: { state: State; act: Do }) {
-  const a = state.me.role === "ADMIN",
-    auditor = state.me.role === "AUDITOR",
-    authority = state.me.role === "AUTHORITY_SUPERVISOR";
-  const [dev, set] = useState<any[]>([]),
-    [logs, log] = useState<any[]>([]),
-    [result, verify] = useState(""),
-    [params, update] = useState(state.config),
-    [perf, monitor] = useState<any>();
+  const a = state.me.role === "ADMIN";
+  const auditor = state.me.role === "AUDITOR";
+  const authority = state.me.role === "AUTHORITY_SUPERVISOR";
+  const [dev, set] = useState<any[]>([]);
+  const [logs, log] = useState<any[]>([]);
+  const [anomalies, setAnomalies] = useState<any[]>([]);
+  const [result, verify] = useState("");
+  const [params, update] = useState(state.config);
+  const [perf, monitor] = useState<any>();
+
   async function load() {
     if (a || authority) set(await request("/devices"));
     if (a || auditor) log(await request("/audit"));
+    if (a || auditor || authority) setAnomalies(await request("/anomalies"));
     if (a || authority || state.me.role === "SIM_OPERATOR")
       monitor(await request("/dashboard/health"));
   }
+
   useEffect(() => {
     void act(load);
   }, []);
+
   return (
     <div className="stack">
       <div className="row">
@@ -699,10 +885,11 @@ export function Management({ state, act }: { state: State; act: Do }) {
       {perf && (
         <p className="note">
           <Activity />
-          {perf.connected} connections ·{" "}
+          {perf.connected} connections · {perf.degradedIncidents ?? 0} degraded
+          ·{" "}
           {perf.samples
             ? Math.round(perf.tickP95ms) +
-              " ms p95 per simulation update (" +
+              " ms p95 tick (" +
               perf.samples +
               " samples)"
             : "No timing samples yet"}
@@ -716,8 +903,8 @@ export function Management({ state, act }: { state: State; act: Do }) {
               if (
                 confirm(
                   state.halted
-                    ? "Allow new responses?"
-                    : "Stop all active drills and clear alerts?",
+                    ? "Re-enable emergency alerting?"
+                    : "Stop all active alerts globally (falls back to siren-only)?",
                 )
               )
                 void act(() =>
@@ -725,7 +912,7 @@ export function Management({ state, act }: { state: State; act: Do }) {
                 );
             }}
           >
-            {state.halted ? "Enable new responses" : "Stop all responses"}
+            {state.halted ? "Enable alerts" : "Kill switch · stop all alerts"}
           </button>
           <h3>Device registry</h3>
           {dev.length ? (
@@ -733,10 +920,12 @@ export function Management({ state, act }: { state: State; act: Do }) {
               <div key={d.id} className="card">
                 <div className="row">
                   <b>
-                    {state.fleet.find((f) => f.id === d.ambulance_id)?.call}
+                    {state.fleet.find((f) => f.id === d.ambulance_id)?.call ??
+                      d.ambulance_id.slice(0, 8)}
                   </b>
                   <small>
-                    {d.status} · {d.key_thumbprint.slice(0, 8)}
+                    {d.status} · {d.attestation_state} ·{" "}
+                    {d.key_thumbprint.slice(0, 8)}
                   </small>
                 </div>
                 {a && d.status !== "REVOKED" && (
@@ -813,6 +1002,20 @@ export function Management({ state, act }: { state: State; act: Do }) {
           >
             Rotate alert key
           </button>
+        </>
+      )}
+      {(a || auditor || authority) && anomalies.length > 0 && (
+        <>
+          <h3>Security anomalies</h3>
+          {anomalies.slice(0, 12).map((ev) => (
+            <div className="row" key={ev.id}>
+              <small>
+                <TriangleAlert size={13} />{" "}
+                {new Date(ev.ts).toLocaleTimeString()}
+              </small>
+              <span>{label(ev.action)}</span>
+            </div>
+          ))}
         </>
       )}
       {(a || auditor) && (

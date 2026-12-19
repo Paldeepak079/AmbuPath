@@ -12,9 +12,7 @@ import {
   Car,
   WifiOff,
   SlidersHorizontal,
-  ArrowLeft,
   LogOut,
-  Play,
   Users,
   Activity,
   LockKeyhole,
@@ -30,6 +28,7 @@ import {
   Management,
   Badge,
   Timeline,
+  DataSourcesPanel,
 } from "./Console";
 import { Crew, HospitalPortal } from "../../pwa/src/Clinical";
 import {
@@ -50,14 +49,15 @@ import {
   type Route,
 } from "../../../packages/protocol/src/index.ts";
 import {
-  demoLogin,
   remember,
   request,
+  staffLogin,
   stored,
   type Session,
   type Do,
 } from "./client";
 import "./style.css";
+
 function Modal({
   title,
   close,
@@ -94,62 +94,67 @@ function Modal({
     </dialog>
   );
 }
-const nav = [
-  ["dispatch", Radio, "Dispatch"],
-  ["crew", Ambulance, "Ambulance"],
-  ["driver", Car, "Driver"],
-  ["hospital1", Hospital, "Hospital"],
-] as const;
-const profiles = [
-  ...nav,
-  ["sim", Play, "Simulator"],
-  ["supervisor", Users, "Supervisor"],
-  ["admin", SlidersHorizontal, "Admin"],
-  ["audit", ShieldCheck, "Auditor"],
-] as const;
+
+type PublicConfig = {
+  appEnv: string;
+  allowSimulation: boolean;
+  regionName: string;
+  vapidPublicKey: string | null;
+};
+
 function App() {
-  const [session, setSession] = useState<Session | null>(stored),
-    [state, setState] = useState<State>(),
-    [online, connect] = useState(false),
-    [driver, setDriver] = useState(false);
-  const [busy, working] = useState(false),
-    [notice, tell] = useState(""),
-    [error, warn] = useState(""),
-    [modal, open] = useState(""),
-    [facility, show] = useState<Facility>(),
-    [focus, select] = useState("");
-  const [light, theme] = useState(localStorage.getItem("theme") === "light"),
-    [solid, opacity] = useState(localStorage.getItem("solid") === "yes");
+  const [session, setSession] = useState<Session | null>(stored);
+  const [state, setState] = useState<State>();
+  const [online, connect] = useState(false);
+  const [driver, setDriver] = useState(false);
+  const [streamGps, setStreamGps] = useState(false);
+  const [publicCfg, setPublicCfg] = useState<PublicConfig>({
+    appEnv: "development",
+    allowSimulation: false,
+    regionName: "New Delhi",
+    vapidPublicKey: null,
+  });
+  const [busy, working] = useState(false);
+  const [notice, tell] = useState("");
+  const [error, warn] = useState("");
+  const [modal, open] = useState("");
+  const [facility, show] = useState<Facility>();
+  const [focus, select] = useState("");
+  const [light, theme] = useState(localStorage.getItem("theme") === "light");
+  const [solid, opacity] = useState(localStorage.getItem("solid") === "yes");
   const [preview, setPreview] = useState<{
     route: Route;
     hospitals: Facility[];
   }>();
   const [prefs, pref] = useState<Preference>(
-      () => JSON.parse(sessionStorage.getItem("pref") || "null") ?? defaultPref,
-    ),
-    [mode, setMode] = useState<Mode>("off");
-  const [alert, setAlert] = useState<Alert | null>(null),
-    [issue, problem] = useState(""),
-    [sharing, shared] = useState(false);
-  const socket = useRef<WebSocket | null>(null),
-    current = useRef(mode),
-    opts = useRef(prefs),
-    last = useRef(""),
-    sessionId = useRef("");
-  const role = session?.me.role,
-    isDriver = role === "CIVILIAN_DEVICE" || driver,
-    clinic = role === "HOSPITAL_STAFF",
-    crew = role === "AMBULANCE_CREW",
-    auditor = role === "AUDITOR";
+    () => JSON.parse(sessionStorage.getItem("pref") || "null") ?? defaultPref,
+  );
+  const [mode, setMode] = useState<Mode>("off");
+  const [alert, setAlert] = useState<Alert | null>(null);
+  const [issue, problem] = useState("");
+  const [sharing, shared] = useState(false);
+
+  const socket = useRef<WebSocket | null>(null);
+  const current = useRef(mode);
+  const opts = useRef(prefs);
+  const last = useRef("");
+
+  const role = session?.me.role;
+  const isDriver = role === "CIVILIAN_DEVICE" || driver;
+  const clinic = role === "HOSPITAL_STAFF";
+  const crew = role === "AMBULANCE_CREW";
+  const auditor = role === "AUDITOR";
   const trips = state?.trips ?? [];
   const t =
     trips.find((x) => x.id === focus) ??
     trips.find((x) => !ended(x.phase)) ??
     trips[0];
+
   function stopAudio() {
     window.speechSynthesis?.cancel();
     setAlert(null);
   }
+
   function drive(next: Mode) {
     current.current = next;
     setMode(next);
@@ -159,11 +164,12 @@ function App() {
     if (socket.current?.readyState === 1)
       socket.current.send(JSON.stringify({ type: "drive", mode: next }));
   }
+
   function enter(s: Session | null) {
     remember(s);
     setSession(s);
-    sessionId.current = s?.me.session || "";
     setDriver(false);
+    setStreamGps(false);
     connect(false);
     setState(undefined);
     select("");
@@ -171,6 +177,7 @@ function App() {
     open("");
     warn("");
   }
+
   const act: Do = async (fn, ok) => {
     working(true);
     warn("");
@@ -184,48 +191,41 @@ function App() {
       working(false);
     }
   };
+
   async function logout() {
     if (stored()) await request("/auth/logout", {}).catch(() => {});
     enter(null);
   }
-  function change(alias: string) {
-    if (alias === "driver" && role === "CIVILIAN_DEVICE") {
-      open("");
-      return;
-    }
-    void act(async () => {
-      if (alias === "driver") {
-        await logout();
-        setDriver(true);
-        return;
-      }
-      const login = await demoLogin(alias);
-      if (stored()) await request("/auth/logout", {}).catch(() => {});
-      enter(login);
-    });
-  }
+
   const start = (scenario = 1, seed = 42, mode = "AMBUPATH") =>
     act(async () => {
-      if (!role || !simRoles.includes(role)) enter(await demoLogin("sim"));
       const result = await request("/sim/runs", { scenario, seed, mode });
       select(result.id);
       open("");
     });
+
   useEffect(() => {
-    const target = new URLSearchParams(location.search).get("view");
-    if (target && profiles.some(([p]) => p === target)) {
+    const view = new URLSearchParams(location.search).get("view");
+    if (view === "driver") {
       history.replaceState(null, "", "/");
-      change(target);
+      setDriver(true);
+    } else if (view && ["dispatch", "crew", "hospital"].includes(view)) {
+      history.replaceState(null, "", "/");
+      if (!stored()) open("Staff sign in");
     }
+    request<PublicConfig>("/config/public")
+      .then(setPublicCfg)
+      .catch(() => {});
+
+    let timer = 0;
     function load() {
       request("/preview")
         .then(setPreview)
         .catch(() => {
-          warn("Waiting for local routing and map services…");
+          warn("Waiting for routing and database services…");
           timer = window.setTimeout(load, 4000);
         });
     }
-    let timer = 0;
     load();
     const expire = () => {
       enter(null);
@@ -237,39 +237,49 @@ function App() {
       window.removeEventListener("session-expired", expire);
     };
   }, []);
+
   useEffect(() => {
     if (!notice) return;
     const handle = setTimeout(() => tell(""), 4000);
     return () => clearTimeout(handle);
   }, [notice]);
+
   useEffect(() => {
-    if (preview && error.startsWith("Waiting for local")) warn("");
+    if (preview && error.startsWith("Waiting for routing")) warn("");
   }, [preview]);
+
   useEffect(() => {
     document.documentElement.dataset.theme = light ? "light" : "dark";
     localStorage.setItem("theme", light ? "light" : "dark");
   }, [light]);
+
   useEffect(() => {
     document.documentElement.classList.toggle("solid", solid);
     localStorage.setItem("solid", solid ? "yes" : "no");
   }, [solid]);
+
   useEffect(() => {
     if (!session) return;
-    let disposed = false,
-      retry = 0,
-      watch: number | undefined,
-      lastPong = Date.now(),
-      dismiss = 0;
+    let disposed = false;
+    let retry = 0;
+    let watch: number | undefined;
+    let ambWatch: number | undefined;
+    let lastPong = Date.now();
+    let dismiss = 0;
+
     const refresh = setTimeout(
       () => {
         void act(async () => {
-          const s = await request<Session>("/auth/refresh", {});
+          const s = await request<Session>("/auth/refresh", {
+            refresh_token: session.refresh_token,
+          });
           remember(s);
           setSession(s);
         });
       },
       Math.max(0, session.expires - Date.now() - 60000),
     );
+
     function attach() {
       if (disposed) return;
       const ws = new WebSocket(
@@ -280,10 +290,12 @@ function App() {
       socket.current = ws;
       lastPong = Date.now();
       let verify: Awaited<ReturnType<typeof verifier>> | null = null;
-      let processing = Promise.resolve(),
-        initialMode = false;
+      let processing = Promise.resolve();
+      let initialMode = false;
+
       ws.onopen = () =>
         ws.send(JSON.stringify({ type: "auth", token: session!.token }));
+
       ws.onmessage = (msg) => {
         if (disposed) return;
         lastPong = Date.now();
@@ -304,7 +316,7 @@ function App() {
           if (
             payload.halted ||
             payload.trips.some(
-              (t: any) => t.leg === last.current && (t.degraded || t.paused),
+              (x: any) => x.leg === last.current && (x.degraded || x.paused),
             )
           )
             stopAudio();
@@ -325,17 +337,20 @@ function App() {
             if (!a || disposed || current.current === "off") return;
             last.current = a.leg;
             setAlert(a);
+            let spoken = false;
             clearTimeout(dismiss);
             if (a.stage === "CLEAR") {
               window.speechSynthesis?.cancel();
               dismiss = window.setTimeout(() => setAlert(null), 3500);
             } else {
-              if (opts.current.voice)
+              if (opts.current.voice) {
+                spoken = true;
                 speak(
                   message(a, opts.current.language),
                   opts.current.language,
                   () => problem("Voice unavailable · check language support"),
                 );
+              }
               if (a.stage !== "A1")
                 navigator.vibrate?.(a.stage === "A2" ? [150] : [120, 80, 120]);
               if (
@@ -344,7 +359,7 @@ function App() {
                 Notification.permission === "granted"
               )
                 void navigator.serviceWorker?.ready.then((r) =>
-                  r.showNotification("AmbuPath · SIMULATION", {
+                  r.showNotification("AmbuPath Alert", {
                     body: message(a, opts.current.language),
                     tag: a.leg,
                   }),
@@ -354,11 +369,26 @@ function App() {
                 a.stage === "A1" ? 20000 : 12000,
               );
             }
+            if (ws.readyState === 1 && a.jti) {
+              ws.send(
+                JSON.stringify({
+                  type: "civ.receipt",
+                  payload: {
+                    alert_jti: a.jti,
+                    leg: a.leg,
+                    displayed_at: new Date().toISOString(),
+                    spoken,
+                    rejected: false,
+                  },
+                }),
+              );
+            }
           })
           .catch(() =>
             problem("Message could not be verified. Alert suppressed."),
           );
       };
+
       ws.onclose = () => {
         if (disposed) return;
         connect(false);
@@ -381,14 +411,15 @@ function App() {
         }
       }, 3500);
       ws.addEventListener("close", () => clearInterval(heartbeat));
+
       if (watch !== undefined) navigator.geolocation.clearWatch(watch);
       if (
         current.current === "gps" &&
         opts.current.location &&
         navigator.geolocation
       ) {
-        let gh = "",
-          sent = 0;
+        let gh = "";
+        let sent = 0;
         watch = navigator.geolocation.watchPosition(
           (pos) => {
             if (
@@ -397,9 +428,9 @@ function App() {
               current.current !== "gps"
             )
               return;
-            const p = pos.coords,
-              point: [number, number] = [p.longitude, p.latitude],
-              cell = hash(point);
+            const p = pos.coords;
+            const point: [number, number] = [p.longitude, p.latitude];
+            const cell = hash(point);
             if (cell.slice(0, 5) !== gh) {
               gh = cell.slice(0, 5);
               ws.send(JSON.stringify({ type: "civ.subscribe", gh5: gh }));
@@ -426,7 +457,37 @@ function App() {
           { enableHighAccuracy: true, maximumAge: 2000 },
         );
       }
+
+      if (ambWatch !== undefined) navigator.geolocation.clearWatch(ambWatch);
+      if (
+        session!.me.role === "AMBULANCE_CREW" &&
+        session!.me.device &&
+        streamGps &&
+        navigator.geolocation
+      ) {
+        ambWatch = navigator.geolocation.watchPosition(
+          (pos) => {
+            if (ws.readyState !== 1) return;
+            const p = pos.coords;
+            ws.send(
+              JSON.stringify({
+                type: "amb.position",
+                payload: {
+                  point: [p.longitude, p.latitude],
+                  speed: p.speed ?? 0,
+                  heading: p.heading,
+                  accuracy: p.accuracy,
+                  ts: Math.round(pos.timestamp),
+                },
+              }),
+            );
+          },
+          () => warn("Ambulance GPS unavailable · check location permissions"),
+          { enableHighAccuracy: true, maximumAge: 1000 },
+        );
+      }
     }
+
     attach();
     return () => {
       disposed = true;
@@ -435,8 +496,10 @@ function App() {
       clearTimeout(dismiss);
       socket.current?.close();
       if (watch !== undefined) navigator.geolocation.clearWatch(watch);
+      if (ambWatch !== undefined) navigator.geolocation.clearWatch(ambWatch);
     };
-  }, [session, mode]);
+  }, [session, mode, streamGps]);
+
   function saveDriver(p: Preference) {
     void act(async () => {
       if (role !== "CIVILIAN_DEVICE")
@@ -448,19 +511,8 @@ function App() {
       drive(!p.alerts ? "off" : p.location ? "gps" : "virtual");
     }, "Preferences saved");
   }
+
   const route = t?.route ?? preview?.route;
-  const profile = role
-    ? {
-        DISPATCHER: "dispatch",
-        AMBULANCE_CREW: "crew",
-        CIVILIAN_DEVICE: "driver",
-        HOSPITAL_STAFF: "hospital1",
-        SIM_OPERATOR: "sim",
-        AUTHORITY_SUPERVISOR: "supervisor",
-        ADMIN: "admin",
-        AUDITOR: "audit",
-      }[role]
-    : undefined;
   const inspector = state && t?.auto && role && simRoles.includes(role);
   const advisory =
     !online && session
@@ -471,8 +523,9 @@ function App() {
           ? "Location unreliable · A2 & A3 suspended · " +
             (t.noise > 50
               ? "GPS ±" + t.noise + " m"
-              : (t.fixAge ?? 0) + " s stale · simulated SMS")
+              : (t.fixAge ?? 0) + " s stale · SMS fallback")
           : "";
+
   return (
     <>
       <header>
@@ -481,34 +534,55 @@ function App() {
           aria-label="AmbuPath home"
           onClick={() => {
             if (session || driver) void act(logout);
-            else open("Sources & safety");
+            else open("Data sources");
           }}
         >
           <img src="/icon.svg" alt="" />
           Ambu<span>Path</span>
         </button>
         <nav>
-          {nav.map(([key, Icon, name]) => (
-            <button
-              key={key}
-              onClick={() => change(key)}
-              className={
-                profile === key || (key === "driver" && isDriver)
-                  ? "selected"
-                  : ""
+          <button
+            className={isDriver ? "selected" : ""}
+            onClick={() => {
+              if (role !== "CIVILIAN_DEVICE") {
+                void act(async () => {
+                  if (stored()) await logout();
+                  setDriver(true);
+                });
               }
-            >
-              <Icon />
-              {name}
-            </button>
-          ))}
+            }}
+          >
+            <Car />
+            Driver
+          </button>
+          <button
+            className={role === "DISPATCHER" ? "selected" : ""}
+            onClick={() => open(session ? "Account" : "Staff sign in")}
+          >
+            <Radio />
+            Dispatch
+          </button>
+          <button
+            className={crew ? "selected" : ""}
+            onClick={() => open(session ? "Account" : "Staff sign in")}
+          >
+            <Ambulance />
+            Ambulance
+          </button>
+          <button
+            className={clinic ? "selected" : ""}
+            onClick={() => open(session ? "Account" : "Staff sign in")}
+          >
+            <Hospital />
+            Hospital
+          </button>
         </nav>
         <div className="top-actions">
           <button
-            className="demo-badge"
-            onClick={() => open("Sources & safety")}
+            className="sources-badge"
+            onClick={() => open("Data sources")}
           >
-            <Badge>Demo</Badge>
+            <Badge>{state?.provenance ?? "Sources"}</Badge>
           </button>
           <button
             className="icon"
@@ -520,17 +594,13 @@ function App() {
           </button>
           <button
             className="profile"
-            aria-label="Workspaces"
-            onClick={() => open("Workspaces")}
+            aria-label={session ? "Account" : "Sign in"}
+            onClick={() => open(session ? "Account" : "Staff sign in")}
           >
             <span className="avatar">
               {session ? session.me.name.slice(0, 1) : <Users />}
             </span>
-            <span>
-              {profile
-                ? profiles.find((p) => p[0] === profile)?.[2]
-                : "Sign in"}
-            </span>
+            <span>{session ? session.me.name : "Sign in"}</span>
             <ChevronDown />
           </button>
         </div>
@@ -564,6 +634,8 @@ function App() {
           save={saveDriver}
           drive={drive}
           mode={mode}
+          allowSimulation={publicCfg.allowSimulation}
+          vapidKey={publicCfg.vapidPublicKey}
           erase={() =>
             act(async () => {
               await request("/civilians/me", undefined, "DELETE");
@@ -579,12 +651,7 @@ function App() {
           sharing={sharing}
         />
       ) : clinic && state ? (
-        <HospitalPortal
-          key={state.me.id}
-          state={state}
-          act={act}
-          switchTo={change}
-        />
+        <HospitalPortal key={state.me.id} state={state} act={act} />
       ) : auditor && state ? (
         <div className="wide-page">
           <h2>Audit log</h2>
@@ -596,9 +663,11 @@ function App() {
             {!session ? (
               <Intro
                 route={preview?.route}
-                run={() => start()}
-                login={change}
-                settings={() => open("Configure simulation")}
+                regionName={publicCfg.regionName}
+                allowSimulation={publicCfg.allowSimulation}
+                openLogin={() => open("Staff sign in")}
+                openDriver={() => setDriver(true)}
+                openSim={() => open("Staff sign in")}
               />
             ) : state ? (
               crew ? (
@@ -608,6 +677,8 @@ function App() {
                   act={act}
                   signIn={enter}
                   select={select}
+                  streamGps={streamGps}
+                  onToggleGps={setStreamGps}
                 />
               ) : (
                 <Control
@@ -615,6 +686,7 @@ function App() {
                   state={state}
                   act={act}
                   select={select}
+                  allowSimulation={publicCfg.allowSimulation}
                   configure={() => open("Configure simulation")}
                   create={() => open("New incident")}
                   tools={() => open("Workspace settings")}
@@ -638,7 +710,7 @@ function App() {
                 }}
               />
             ) : (
-              <div className="empty">Loading the New Delhi road network…</div>
+              <div className="empty">Loading the road network…</div>
             )}
             {inspector && (
               <Playback
@@ -652,7 +724,7 @@ function App() {
             {!session && (
               <div className="preview-label glass">
                 <span className="dot" />
-                Route preview · simulated vehicle
+                OSRM routing preview
               </div>
             )}
           </div>
@@ -667,83 +739,104 @@ function App() {
           }}
         >
           {error && <div className="warning note">{error}</div>}
-          {modal === "Workspaces" ? (
-            <>
+          {modal === "Staff sign in" ? (
+            <form
+              className="stack"
+              onSubmit={(e) => {
+                e.preventDefault();
+                const body = new FormData(e.currentTarget);
+                void act(async () =>
+                  enter(
+                    await staffLogin(
+                      String(body.get("email") || ""),
+                      String(body.get("password") || ""),
+                      String(body.get("otp") || ""),
+                    ),
+                  ),
+                );
+              }}
+            >
               <p>
-                Open a local demo workspace. Each tab can run as a different
-                role.
+                Sign in with your provisioned staff email, password and TOTP
+                authenticator code.
               </p>
-              <div className="grid2">
-                {profiles.map(([key, Icon, name]) => (
-                  <button
-                    key={key}
-                    onClick={() => change(key)}
-                    className={"choice " + (profile === key ? "selected" : "")}
-                  >
-                    <Icon />
-                    {name}
-                  </button>
-                ))}
-              </div>
-              <button onClick={() => open("Staff sign in")}>
+              <label>
+                Email
+                <input
+                  name="email"
+                  type="email"
+                  autoComplete="username"
+                  required
+                />
+              </label>
+              <label>
+                Password
+                <input
+                  name="password"
+                  type="password"
+                  autoComplete="current-password"
+                  required
+                />
+              </label>
+              <label>
+                Authenticator code (6 digits)
+                <input
+                  name="otp"
+                  inputMode="numeric"
+                  autoComplete="one-time-code"
+                  required
+                  pattern="[0-9]{6}"
+                />
+              </label>
+              <button className="primary">
                 <LockKeyhole />
-                Use credentials
+                Sign in
               </button>
+              <button
+                type="button"
+                onClick={() => {
+                  open("");
+                  setDriver(true);
+                }}
+              >
+                <Car />
+                Continue to Driver Mode (No account)
+              </button>
+            </form>
+          ) : modal === "Account" ? (
+            <div className="stack">
+              <p>
+                Signed in as <b>{session?.me.name}</b> ({session?.me.role})
+              </p>
               <label className="check">
                 <input
                   type="checkbox"
                   checked={solid}
                   onChange={(e) => opacity(e.target.checked)}
                 />
-                Solid panels
+                Solid high-opacity panels
               </label>
-              {(session || driver) && (
-                <button onClick={() => act(logout)}>
-                  <LogOut />
-                  Sign out
+              <button onClick={() => open("Data sources")}>
+                <ShieldCheck />
+                Data sources & status
+              </button>
+              {session && (
+                <button onClick={() => open("Workspace settings")}>
+                  <SlidersHorizontal />
+                  Workspace settings
                 </button>
               )}
-            </>
-          ) : modal === "Staff sign in" ? (
-            <form
-              className="stack"
-              onSubmit={(e) => {
-                e.preventDefault();
-                const body = Object.fromEntries(new FormData(e.currentTarget));
-                void act(async () =>
-                  enter(await request("/auth/staff/login", body)),
-                );
-              }}
-            >
-              <label>
-                Email
-                <input name="email" type="email" required />
-              </label>
-              <label>
-                Password
-                <input name="password" type="password" required />
-              </label>
-              <label>
-                Authenticator code
-                <input
-                  name="otp"
-                  inputMode="numeric"
-                  required
-                  pattern="[0-9]{6}"
-                />
-              </label>
-              <button className="primary">Sign in</button>
-              <button type="button" onClick={() => open("Workspaces")}>
-                <ArrowLeft />
-                Demo accounts
+              <button className="danger" onClick={() => act(logout)}>
+                <LogOut />
+                Sign out
               </button>
-            </form>
+            </div>
           ) : modal === "New incident" && state ? (
             <IncidentForm
               state={state}
-              create={(scene, ambulance) =>
+              create={(payload) =>
                 act(async () => {
-                  const r = await request("/incidents", { scene, ambulance });
+                  const r = await request("/incidents", payload);
                   select(r.id);
                   open("");
                 })
@@ -756,8 +849,8 @@ function App() {
           ) : modal === "Playback details" && t ? (
             <>
               <p>
-                Simulated time · {t.mode} · seed {t.seed} · results depend on
-                the model assumptions.
+                Elapsed · {t.mode} · seed {t.seed} · results depend on the model
+                assumptions.
               </p>
               {t.comparison && (
                 <div className="card stack">
@@ -767,38 +860,14 @@ function App() {
                     {t.comparison.baseline} s
                   </p>
                   <small>
-                    One simulated leg. Assumed 80% participation, 72% yielding
-                    and four seconds of response delay. Excludes manual faults
-                    and diversions. This is not a field estimate.
+                    One simulated leg. Model-conditional — not a field estimate.
                   </small>
                 </div>
               )}
               <Timeline t={t} />
             </>
-          ) : modal === "Sources & safety" ? (
-            <>
-              <p className="note">
-                <ShieldCheck />
-                Training environment only. No public emergency service, hospital
-                or carrier is contacted.
-              </p>
-              <h3>Live components</h3>
-              <p>
-                OpenStreetMap geometry · local OSRM routing · signed messages ·
-                browser speech when supported.
-              </p>
-              <h3>Simulated</h3>
-              <p>
-                Units, cases, driver agents, traffic, hospital capacity and SMS
-                delivery. Results depend on the simulation assumptions.
-              </p>
-              <h3>Integration placeholders</h3>
-              <p>
-                External dispatch, government identity and hospital systems.
-                Foreground alerts only. Do not use for real emergencies or while
-                driving.
-              </p>
-            </>
+          ) : modal === "Data sources" ? (
+            <DataSourcesPanel />
           ) : facility ? (
             <PlaceDetails h={facility} />
           ) : null}
@@ -807,16 +876,17 @@ function App() {
       <footer>
         <span className="icontext">
           <Activity />
-          AmbuPath <b>·</b> Training environment
+          AmbuPath <b>·</b> {publicCfg.regionName}
         </span>
         <span className="icontext">
           <span className={"dot " + (session && !online ? "" : "good")} />
-          {session ? (online ? "Connected" : "Offline") : "Local simulation"}
+          {session ? (online ? "Connected" : "Offline") : "Ready"}
         </span>
       </footer>
     </>
   );
 }
+
 createRoot(document.getElementById("root")!).render(<App />);
 if ("serviceWorker" in navigator)
   void navigator.serviceWorker.register("/sw.js").catch(() => {});

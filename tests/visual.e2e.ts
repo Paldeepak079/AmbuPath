@@ -1,4 +1,5 @@
 import { test, expect } from "@playwright/test";
+
 test("desktop, phone, map, app shell and themes", async ({ page }) => {
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));
@@ -7,9 +8,11 @@ test("desktop, phone, map, app shell and themes", async ({ page }) => {
       console.log("Browser error", e.text().slice(0, 140));
   });
   await page.goto("/");
-  await expect(page.getByRole("button", { name: "Start demo" })).toBeEnabled();
+  await expect(
+    page.getByRole("button", { name: "Staff sign in" }),
+  ).toBeEnabled();
   await expect(page.locator(".van")).toBeVisible({ timeout: 25000 });
-  await page.waitForTimeout(2500);
+  await page.waitForTimeout(1500);
   await page.screenshot({ path: "output/playwright/desktop.png" });
   await page.getByRole("button", { name: "Zoom in" }).click();
   await page.getByTitle("Toggle 3D").click();
