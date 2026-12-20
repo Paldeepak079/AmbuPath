@@ -296,6 +296,7 @@ export function Control({
   state,
   act,
   configure,
+  testAlerts,
   create,
   select,
   tools,
@@ -305,6 +306,7 @@ export function Control({
   state: State;
   act: Do;
   configure: () => void;
+  testAlerts: () => void;
   create: () => void;
   select: (id: string) => void;
   tools: () => void;
@@ -351,6 +353,11 @@ export function Control({
           </button>
         )}
       </div>
+      {can && (
+        <button className="trial-entry" onClick={testAlerts}>
+          <Car />Test vehicle alerts <ArrowRight />
+        </button>
+      )}
       <TripSelect state={state} trip={t} select={select} />
       {!t ? (
         <div className="empty">
@@ -641,8 +648,10 @@ export function Playback({
 
 export function Setup({
   start,
+  testAlerts,
 }: {
   start: (scenario: number, seed: number, mode: string) => void;
+  testAlerts: () => void;
 }) {
   const [which, choose] = useState(1);
   const [seed, change] = useState(42);
@@ -655,6 +664,9 @@ export function Setup({
         start(which, seed, mode);
       }}
     >
+      <button type="button" className="trial-entry" onClick={testAlerts}>
+        <Car />Test vehicle alerts <ArrowRight />
+      </button>
       <label>
         Scenario
         <select value={which} onChange={(e) => choose(+e.target.value)}>

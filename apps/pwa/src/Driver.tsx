@@ -8,7 +8,10 @@ import {
   Check,
   TriangleAlert,
 } from "lucide-react";
-import { type Alert } from "../../../packages/protocol/src/index.ts";
+import {
+  isCrewAhead,
+  type Alert,
+} from "../../../packages/protocol/src/index.ts";
 import { Badge } from "../../web/src/Console";
 import { request, type Do } from "../../web/src/client";
 import { packs, speak, message, type Language } from "./voice";
@@ -68,6 +71,7 @@ export function Driver({
   );
   const hi = pref.language === "hi";
   const urgent = a && (a.stage === "A2" || a.stage === "A3");
+  const crewAhead = a && isCrewAhead(a);
 
   async function enablePush() {
     const p = await Notification.requestPermission();
@@ -90,10 +94,30 @@ export function Driver({
       </div>
       {registered && (
         <div
-          className={"driver-screen " + (a?.stage || "")}
+          className={
+            "driver-screen " +
+            (a?.stage || "") +
+            (crewAhead ? " crew-urgent" : "")
+          }
+          role={crewAhead ? "alert" : undefined}
           aria-live={urgent ? "assertive" : "polite"}
         >
-          {a ? (
+          {a && crewAhead ? (
+            <>
+              <small>
+                {a.provenance} · {hi ? "तत्काल चेतावनी" : "Urgent crew alert"}
+              </small>
+              <TriangleAlert aria-hidden="true" />
+              <h2 lang={packs[pref.language].lang}>
+                {message(a, pref.language)}
+              </h2>
+              <small>
+                {hi
+                  ? "यातायात नियमों का पालन करें।"
+                  : "Follow traffic rules. Do not run signals."}
+              </small>
+            </>
+          ) : a ? (
             <>
               <small>
                 {a.provenance} · {a.stage}
@@ -243,14 +267,14 @@ export function Driver({
         </button>
         {permission === "default" && (
           <button onClick={() => act(enablePush)}>
-            Enable advance push notifications
+            Enable driver notifications
           </button>
         )}
         {permission === "granted" && (
           <small>
             {vapidKey
               ? "Web Push notifications enabled."
-              : "Local A1 notifications enabled while Drive Mode is active."}
+              : "Local notifications enabled while Drive Mode is active."}
           </small>
         )}
         <button

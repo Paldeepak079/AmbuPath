@@ -18,6 +18,7 @@ import {
   LockKeyhole,
 } from "lucide-react";
 import { CityMap } from "./CityMap";
+import { AlertSimulation } from "./AlertSimulation";
 import {
   Intro,
   Setup,
@@ -40,8 +41,11 @@ import {
 import { speak, message } from "../../pwa/src/voice";
 import { verifier } from "../../pwa/src/verify";
 import { hash } from "../../../packages/core/src/geo.ts";
+import { freshAhead } from "../../../packages/core/src/ahead.ts";
 import {
   ended,
+  isCrewAhead,
+  running,
   simRoles,
   type Alert,
   type State,
@@ -108,6 +112,7 @@ function App() {
   const [online, connect] = useState(false);
   const [driver, setDriver] = useState(false);
   const [streamGps, setStreamGps] = useState(false);
+  const [testingAlerts, setTestingAlerts] = useState(false);
   const [publicCfg, setPublicCfg] = useState<PublicConfig>({
     appEnv: "development",
     allowSimulation: false,
@@ -138,6 +143,59 @@ function App() {
   const current = useRef(mode);
   const opts = useRef(prefs);
   const last = useRef("");
+  const confirmation = useRef<{ alert: Alert; send: () => void } | null>(null);
+
+  // Confirm only a committed driver display or a successful device notification.
+  useEffect(() => {
+    if (!alert || !isCrewAhead(alert)) return;
+    let active = true;
+    const tag = "crew-ahead-" + alert.leg;
+    const confirm = () => {
+      const pending = confirmation.current;
+      if (active && current.current === "gps" && pending?.alert === alert) {
+        pending.send();
+        confirmation.current = null;
+      }
+    };
+    const visible = () => {
+      if (document.visibilityState === "visible") confirm();
+    };
+    visible();
+    document.addEventListener("visibilitychange", visible);
+    const clear = async () => {
+      const reg = await navigator.serviceWorker?.getRegistration();
+      for (const item of (await reg?.getNotifications({ tag })) ?? [])
+        item.close();
+    };
+    if ("Notification" in window && Notification.permission === "granted") {
+      const language = opts.current.language;
+      void navigator.serviceWorker
+        ?.getRegistration()
+        .then(async (reg) => {
+          if (!active || !reg || current.current !== "gps") return;
+          await reg.showNotification(
+            language === "hi" ? "AmbuPath · तत्काल चेतावनी" : "AmbuPath · Urgent",
+            {
+              body: message(alert, language),
+              tag,
+              requireInteraction: true,
+              icon: "/icon-192.png",
+              data: { url: "/?view=driver" },
+            },
+          );
+          if (active) confirm();
+          else await clear();
+        })
+        .catch(() =>
+          problem("Device notification unavailable · keep Driver Mode visible"),
+        );
+    }
+    return () => {
+      active = false;
+      document.removeEventListener("visibilitychange", visible);
+      void clear().catch(() => {});
+    };
+  }, [alert]);
 
   const role = session?.me.role;
   const isDriver = role === "CIVILIAN_DEVICE" || driver;
@@ -170,6 +228,7 @@ function App() {
     setSession(s);
     setDriver(false);
     setStreamGps(false);
+    if (!s) setTestingAlerts(false);
     connect(false);
     setState(undefined);
     select("");
@@ -197,6 +256,13 @@ function App() {
     enter(null);
   }
 
+  function testAlerts() {
+    open("");
+    tell("");
+    warn("");
+    setTestingAlerts(true);
+  }
+
   const start = (scenario = 1, seed = 42, mode = "AMBUPATH") =>
     act(async () => {
       const result = await request("/sim/runs", { scenario, seed, mode });
@@ -209,6 +275,10 @@ function App() {
     if (view === "driver") {
       history.replaceState(null, "", "/");
       setDriver(true);
+    } else if (view === "alert-simulation") {
+      history.replaceState(null, "", "/");
+      setTestingAlerts(true);
+      if (!stored()) open("Staff sign in");
     } else if (view && ["dispatch", "crew", "hospital"].includes(view)) {
       history.replaceState(null, "", "/");
       if (!stored()) open("Staff sign in");
@@ -292,6 +362,10 @@ function App() {
       let verify: Awaited<ReturnType<typeof verifier>> | null = null;
       let processing = Promise.resolve();
       let initialMode = false;
+      let latest: GeolocationPosition | undefined;
+      let sharePosition = () => {};
+      let liveLegs = new Set<string>();
+      let urgentUntil = 0;
 
       ws.onopen = () =>
         ws.send(JSON.stringify({ type: "auth", token: session!.token }));
@@ -301,6 +375,17 @@ function App() {
         lastPong = Date.now();
         const { type, payload } = JSON.parse(msg.data);
         if (type === "snapshot") {
+          const snap: State = payload;
+          liveLegs = new Set(
+            snap.halted
+              ? []
+              : snap.trips
+                  .filter(
+                    (x) =>
+                      !x.auto && running(x.phase) && !x.paused && !x.degraded,
+                  )
+                  .map((x) => x.leg),
+          );
           if (
             !verify &&
             current.current !== "off" &&
@@ -311,10 +396,12 @@ function App() {
             initialMode = true;
             ws.send(JSON.stringify({ type: "drive", mode: current.current }));
           }
+          sharePosition();
           connect(true);
           setState(payload);
           if (
             payload.halted ||
+            (urgentUntil > Date.now() && !liveLegs.has(last.current)) ||
             payload.trips.some(
               (x: any) => x.leg === last.current && (x.degraded || x.paused),
             )
@@ -334,7 +421,32 @@ function App() {
               payload.jws,
               type === "hotcells.update",
             );
-            if (!a || disposed || current.current === "off") return;
+            if (disposed || current.current === "off" || ws.readyState !== 1)
+              return;
+            if (!a) {
+              sharePosition();
+              return;
+            }
+            const urgent = isCrewAhead(a);
+            if (urgent) {
+              if (
+                current.current !== "gps" ||
+                !opts.current.alerts ||
+                !opts.current.location ||
+                !liveLegs.has(a.leg) ||
+                !latest ||
+                !freshAhead(latest.timestamp, Date.now())
+              )
+                return;
+              urgentUntil = Date.now() + 12000;
+            } else if (urgentUntil > Date.now()) {
+              if (
+                a.stage !== "A3" &&
+                !(a.stage === "CLEAR" && a.leg === last.current)
+              )
+                return;
+              urgentUntil = 0;
+            }
             last.current = a.leg;
             setAlert(a);
             let spoken = false;
@@ -352,7 +464,13 @@ function App() {
                 );
               }
               if (a.stage !== "A1")
-                navigator.vibrate?.(a.stage === "A2" ? [150] : [120, 80, 120]);
+                navigator.vibrate?.(
+                  urgent
+                    ? [220, 80, 220]
+                    : a.stage === "A2"
+                      ? [150]
+                      : [120, 80, 120],
+                );
               if (
                 a.stage === "A1" &&
                 "Notification" in window &&
@@ -369,7 +487,8 @@ function App() {
                 a.stage === "A1" ? 20000 : 12000,
               );
             }
-            if (ws.readyState === 1 && a.jti) {
+            const receipt = () => {
+              if (disposed || ws.readyState !== 1 || !a.jti) return;
               ws.send(
                 JSON.stringify({
                   type: "civ.receipt",
@@ -382,7 +501,9 @@ function App() {
                   },
                 }),
               );
-            }
+            };
+            if (urgent) confirmation.current = { alert: a, send: receipt };
+            else receipt();
           })
           .catch(() =>
             problem("Message could not be verified. Alert suppressed."),
@@ -419,41 +540,67 @@ function App() {
         navigator.geolocation
       ) {
         let gh = "";
-        let sent = 0;
+        let sent = 0,
+          sentFix = 0;
+        const clearPresence = () => {
+          if (sent && ws.readyState === 1)
+            ws.send(JSON.stringify({ type: "presence.clear" }));
+          sent = 0;
+          shared(false);
+        };
+        sharePosition = () => {
+          const pos = latest;
+          if (
+            disposed ||
+            ws.readyState !== 1 ||
+            !initialMode ||
+            current.current !== "gps" ||
+            !pos ||
+            !freshAhead(pos.timestamp, Date.now())
+          )
+            return;
+          const p = pos.coords;
+          const point: [number, number] = [p.longitude, p.latitude];
+          const cell = hash(point);
+          if (cell.slice(0, 5) !== gh) {
+            gh = cell.slice(0, 5);
+            ws.send(JSON.stringify({ type: "civ.subscribe", gh5: gh }));
+          }
+          const interval = verify?.cadence(cell) ?? Infinity;
+          if (!Number.isFinite(interval)) {
+            clearPresence();
+            return;
+          }
+          if (pos.timestamp > sentFix && Date.now() - sent >= interval * 1000) {
+            ws.send(
+              JSON.stringify({
+                type: "presence.update",
+                payload: {
+                  point,
+                  speed: p.speed ?? 0,
+                  heading: p.heading,
+                  accuracy: p.accuracy,
+                  ts: Math.round(pos.timestamp),
+                },
+              }),
+            );
+            sent = Date.now();
+            sentFix = pos.timestamp;
+            shared(true);
+          }
+        };
         watch = navigator.geolocation.watchPosition(
           (pos) => {
-            if (
-              ws.readyState !== 1 ||
-              !initialMode ||
-              current.current !== "gps"
-            )
-              return;
-            const p = pos.coords;
-            const point: [number, number] = [p.longitude, p.latitude];
-            const cell = hash(point);
-            if (cell.slice(0, 5) !== gh) {
-              gh = cell.slice(0, 5);
-              ws.send(JSON.stringify({ type: "civ.subscribe", gh5: gh }));
-            }
-            const interval = verify?.cadence(cell) ?? Infinity;
-            shared(isFinite(interval));
-            if (Date.now() - sent >= interval * 1000) {
-              ws.send(
-                JSON.stringify({
-                  type: "presence.update",
-                  payload: {
-                    point,
-                    speed: p.speed ?? 0,
-                    heading: p.heading,
-                    accuracy: p.accuracy,
-                    ts: Math.round(pos.timestamp),
-                  },
-                }),
-              );
-              sent = Date.now();
-            }
+            latest = pos;
+            sharePosition();
           },
-          () => problem("Location unavailable · permission or GPS required"),
+          () => {
+            latest = undefined;
+            urgentUntil = 0;
+            clearPresence();
+            stopAudio();
+            problem("Location unavailable · permission or GPS required");
+          },
           { enableHighAccuracy: true, maximumAge: 2000 },
         );
       }
@@ -465,24 +612,45 @@ function App() {
         streamGps &&
         navigator.geolocation
       ) {
+        let authenticated = false;
+        const sendPosition = () => {
+          const pos = latest;
+          if (!authenticated || !pos || ws.readyState !== 1 || disposed) return;
+          latest = undefined;
+          const p = pos.coords;
+          ws.send(
+            JSON.stringify({
+              type: "amb.position",
+              payload: {
+                point: [p.longitude, p.latitude],
+                speed: p.speed ?? 0,
+                heading: p.heading,
+                accuracy: p.accuracy,
+                ts: Math.round(pos.timestamp),
+              },
+            }),
+          );
+        };
+        sharePosition = () => {
+          authenticated = true;
+          sendPosition();
+        };
         ambWatch = navigator.geolocation.watchPosition(
           (pos) => {
-            if (ws.readyState !== 1) return;
-            const p = pos.coords;
-            ws.send(
-              JSON.stringify({
-                type: "amb.position",
-                payload: {
-                  point: [p.longitude, p.latitude],
-                  speed: p.speed ?? 0,
-                  heading: p.heading,
-                  accuracy: p.accuracy,
-                  ts: Math.round(pos.timestamp),
-                },
-              }),
-            );
+            latest = pos;
+            sendPosition();
           },
-          () => warn("Ambulance GPS unavailable · check location permissions"),
+          () => {
+            latest = undefined;
+            if (authenticated && ws.readyState === 1)
+              ws.send(
+                JSON.stringify({
+                  type: "amb.status",
+                  payload: { status: "DEGRADED" },
+                }),
+              );
+            warn("Ambulance GPS unavailable · check location permissions");
+          },
           { enableHighAccuracy: true, maximumAge: 1000 },
         );
       }
@@ -512,6 +680,15 @@ function App() {
     }, "Preferences saved");
   }
 
+  useEffect(() => {
+    if (testingAlerts && role && !simRoles.includes(role)) {
+      setTestingAlerts(false);
+      warn("Sign in as an administrator or simulation operator to test vehicle alerts.");
+    }
+  }, [testingAlerts, role]);
+
+  const inTrial =
+    testingAlerts && role && simRoles.includes(role) && publicCfg.allowSimulation && !!state;
   const route = t?.route ?? preview?.route;
   const inspector = state && t?.auto && role && simRoles.includes(role);
   const advisory =
@@ -519,7 +696,7 @@ function App() {
       ? "Reconnecting · alerts suspended"
       : state?.halted
         ? "Responses stopped by supervisor"
-        : t?.degraded
+        : !inTrial && t?.degraded
           ? "Location unreliable · A2 & A3 suspended · " +
             (t.noise > 50
               ? "GPS ±" + t.noise + " m"
@@ -582,7 +759,7 @@ function App() {
             className="sources-badge"
             onClick={() => open("Data sources")}
           >
-            <Badge>{state?.provenance ?? "Sources"}</Badge>
+            <Badge>{inTrial ? "SIMULATED" : state?.provenance ?? "Sources"}</Badge>
           </button>
           <button
             className="icon"
@@ -615,6 +792,7 @@ function App() {
         {(error || notice) && !modal && (
           <button
             className={"toast " + (error ? "warning" : "")}
+            aria-live="polite"
             onClick={() => {
               warn("");
               tell("");
@@ -650,6 +828,16 @@ function App() {
           error={issue}
           sharing={sharing}
         />
+      ) : inTrial ? (
+        <AlertSimulation
+          light={light}
+          blocked={!online || !!state?.halted}
+          notify={tell}
+          exit={() => {
+            setTestingAlerts(false);
+            tell("");
+          }}
+        />
       ) : clinic && state ? (
         <HospitalPortal key={state.me.id} state={state} act={act} />
       ) : auditor && state ? (
@@ -679,6 +867,8 @@ function App() {
                   select={select}
                   streamGps={streamGps}
                   onToggleGps={setStreamGps}
+                  notify={tell}
+                  online={online}
                 />
               ) : (
                 <Control
@@ -688,6 +878,7 @@ function App() {
                   select={select}
                   allowSimulation={publicCfg.allowSimulation}
                   configure={() => open("Configure simulation")}
+                  testAlerts={testAlerts}
                   create={() => open("New incident")}
                   tools={() => open("Workspace settings")}
                 />
@@ -843,7 +1034,7 @@ function App() {
               }
             />
           ) : modal === "Configure simulation" ? (
-            <Setup start={start} />
+            <Setup start={start} testAlerts={testAlerts} />
           ) : modal === "Workspace settings" && state ? (
             <Management state={state} act={act} />
           ) : modal === "Playback details" && t ? (

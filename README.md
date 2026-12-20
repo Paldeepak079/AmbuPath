@@ -58,6 +58,25 @@ pnpm convert-traffic --in raw-speeds.csv --out infra/osrm/speeds.csv
 
 ---
 
+## Alert Vehicles Ahead
+
+On an approved leg, use the crew terminal that requested activation. Select **Stream device GPS**, then **Alert Vehicles Ahead** when the button becomes available. Each connected driver who has enabled GPS Driver Mode and consented to location and alerts can receive one signed urgent message per encounter. The dashboard shows the number of distinct devices that confirmed display within two seconds. Unconfirmed sends appear separately. A confirmation says nothing about whether the driver read the message or moved.
+
+The server compares both headings with the local bearings of the active route. It requires a positive along-route gap greater than the combined reported GPS uncertainties and within the adaptive corridor length. Both fixes must be less than eight seconds old, accurate to 10 m or better, moving at least 1.39 m/s, within 7 m of the route and within 30° of its direction. A closer mapped street can disqualify a fix. Stopped vehicles and uncertain headings can be missed. GPS and map geometry cannot prove physical lane occupancy.
+
+Delivery uses the active authenticated WebSocket. The driver sees the urgent message in English or Hindi, with optional foreground speech and a local device notification if permission is granted. This action has no SMS, queued Web Push or simulation broadcast fallback. It works on the single application instance hosting the crew and driver connections. Repeat taps are suppressed until reliable samples show an exit for at least three seconds followed by re-entry. Encounter state is held in server memory.
+
+### Test vehicle alerts on the map
+
+Sign in as an administrator or designated simulation operator in a nonproduction environment with `ALLOW_SIMULATION=true`. Open **Operations & sim → Test vehicle alerts** or [open the simulation directly](http://localhost:4173/?view=alert-simulation). No duty assignment, real incident, GPS permission or push subscription is needed.
+
+1. Keep **Before junction** selected and press **Alert Vehicles Ahead**. Seven virtual drivers are placed on and near Sansad Marg in New Delhi. The amber line marks the forward corridor.
+2. A and B receive the alert. C is behind, D is oncoming, E and F are on side streets, and G is beyond the corridor. Green checks mark recipients. Select any marker or row to see the alert in English or Hindi or the exclusion reason.
+3. Switch **Driver Mode** off for A and run the test again. Only B should receive it. Select **After junction** and run again. The ambulance has passed A and B, and G is now in range.
+4. **Replay test** repeats the current snapshot as a fresh trial. **Reset** restores the initial positions and enables all seven drivers. **Operations** returns to your existing workspace.
+
+The simulation evaluates the same heading, primary route, mapped street and adaptive distance rules as the crew action. Results are modeled eligibility for virtual vehicles. No real devices receive messages and no delivery receipts, fleet assignments or incidents are created. Running a test writes an aggregate simulation audit event.
+
 ## Verification & Testing
 
 ```bash
@@ -77,6 +96,8 @@ pnpm e2e                # Playwright E2E + visual + WCAG 2.2 AA accessibility ch
 ```
 
 ---
+
+For the isolated crew-alert browser test, point `BASE_URL` at a disposable loopback stack with simulation fixtures enabled and outbound integrations disabled. Set the three test credential variables above and `TEST_AHEAD_ISOLATED=1`, then run `pnpm exec playwright test tests/ahead.e2e.ts`. It creates an approved test incident, supplies synthetic GPS and stubs the notification surface.
 
 ## Documentation Map
 

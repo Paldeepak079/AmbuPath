@@ -143,6 +143,85 @@ export const openApiSpec = {
         security: [{ bearerAuth: [] }],
       },
     },
+    "/api/v1/sim/alert-ahead": {
+      post: {
+        summary: "Preview or test seven synthetic drivers on Sansad Marg (ADMIN / SIM_OPERATOR only)",
+        security: [{ bearerAuth: [] }],
+        requestBody: {
+          required: true,
+          content: {
+            "application/json": {
+              schema: {
+                type: "object", additionalProperties: false,
+                  required: ["action", "inactive"],
+                  oneOf: [{ required: ["elapsedMs"] }, { required: ["position"] }],
+                properties: {
+                  action: { type: "string", enum: ["preview", "alert"] },
+                    elapsedMs: { type: "integer", minimum: 0, maximum: 40000, description: "Simulation clock at the instant the operator pressed the alert button" },
+                    position: { type: "string", enum: ["approach", "past"], description: "Legacy start and end bookmarks" },
+                    alreadyAlerted: { type: "array", maxItems: 7, uniqueItems: true, items: { type: "string", enum: ["A","B","C","D","E","F","G"] } },
+                  inactive: { type: "array", maxItems: 7, items: { type: "string", enum: ["A","B","C","D","E","F","G"] } },
+                },
+              },
+            },
+          },
+        },
+        responses: {
+            "200": { description: "SIMULATED frame with four OSRM paths, elapsedMs, durationMs, s, extent, driver points and headings, alert or exclusion reason per vehicle and received count. No device delivery." },
+          "400": { description: "Invalid simulation settings" },
+          "403": { description: "Simulation disabled or unauthorized role" },
+          "409": { description: "Emergency alerts stopped" },
+        },
+      },
+    },
+    "/api/v1/incidents/{id}/alert-ahead": {
+      post: {
+        summary:
+          "Notify connected GPS drivers ahead on the approved leg from its active crew terminal",
+        security: [{ bearerAuth: [] }],
+        parameters: [
+          {
+            name: "id",
+            in: "path",
+            required: true,
+            schema: { type: "string", format: "uuid" },
+          },
+        ],
+        requestBody: {
+          required: true,
+          content: {
+            "application/json": {
+              schema: {
+                type: "object",
+                additionalProperties: false,
+                required: ["leg"],
+                properties: { leg: { type: "string", format: "uuid" } },
+              },
+            },
+          },
+        },
+        responses: {
+          "200": {
+            description:
+              "Unique driver display receipts within two seconds and deliveries still unconfirmed",
+            content: {
+              "application/json": {
+                schema: {
+                  type: "object",
+                  required: ["notified", "unconfirmed"],
+                  properties: {
+                    notified: { type: "integer", minimum: 0 },
+                    unconfirmed: { type: "integer", minimum: 0 },
+                  },
+                },
+              },
+            },
+          },
+          "403": { description: "Wrong role, unit or terminal" },
+          "409": { description: "Inactive leg or unreliable forward GPS" },
+        },
+      },
+    },
     "/api/v1/incidents/{id}/corridor": {
       get: {
         summary: "Corridor geometry & state (no civilian identities)",

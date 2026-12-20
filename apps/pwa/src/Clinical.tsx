@@ -10,6 +10,7 @@ import {
   Navigation,
   RefreshCw,
   LocateFixed,
+  Megaphone,
 } from "lucide-react";
 import {
   complaints,
@@ -273,6 +274,8 @@ export function Crew({
   select,
   streamGps,
   onToggleGps,
+  online,
+  notify,
 }: {
   state: State;
   t?: Trip;
@@ -281,12 +284,30 @@ export function Crew({
   select: (id: string) => void;
   streamGps: boolean;
   onToggleGps: (enabled: boolean) => void;
+  online: boolean;
+  notify: (text: string) => void;
 }) {
+  const [sending, setSending] = useState(false);
   const vehicle = state.fleet.find((u) => u.id === state.me.sub);
   const cmd = (path: string, data = {}, method = "POST") =>
     request("/incidents/" + t!.id + "/" + path, data, method);
   const next = t?.route.steps.find((k) => k.at > t.s + 10);
   const manual = !!t && !t.auto && vehicle?.id === t.ambulance;
+  const blocked = !online || state.halted || t?.paused || t?.degraded;
+  function alertAhead() {
+    if (!t?.canAlertAhead || blocked || !streamGps || sending) return;
+    setSending(true);
+    void act(async () => {
+      const { notified, unconfirmed } = await request<{
+        notified: number;
+        unconfirmed: number;
+      }>("/incidents/" + t.id + "/alert-ahead", { leg: t.leg });
+      notify(
+        `${notified} vehicle${notified === 1 ? "" : "s"} notified ahead` +
+          (unconfirmed ? ` · ${unconfirmed} unconfirmed` : ""),
+      );
+    }).finally(() => setSending(false));
+  }
   return (
     <div className="stack crew">
       <div className="row">
@@ -334,6 +355,33 @@ export function Crew({
                     <LocateFixed />
                     {streamGps ? "Streaming live GPS" : "Stream device GPS"}
                   </button>
+                )}
+                {manual && (
+                  <div className="crew-alert">
+                    <button
+                      className="alert-ahead lg wide"
+                      disabled={
+                        sending || blocked || !streamGps || !t.canAlertAhead
+                      }
+                      aria-busy={sending}
+                      aria-describedby="ahead-hint"
+                      onClick={alertAhead}
+                    >
+                      <Megaphone aria-hidden="true" />
+                      Alert Vehicles Ahead
+                    </button>
+                    <small id="ahead-hint">
+                      {sending
+                        ? "Waiting for driver confirmations…"
+                        : blocked
+                          ? "Alerts suspended until tracking resumes."
+                          : !streamGps
+                            ? "Stream device GPS to enable alerts."
+                            : !t.canAlertAhead
+                              ? "Waiting for accurate GPS and a forward heading."
+                              : "Only drivers ahead on this route · once per encounter"}
+                    </small>
+                  </div>
                 )}
               </>
             )}

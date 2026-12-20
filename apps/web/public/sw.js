@@ -1,5 +1,5 @@
 const prefix = "ambupath-app-";
-const cache = prefix + "v3";
+const cache = prefix + "v6";
 
 self.addEventListener("install", (e) =>
   e.waitUntil(

@@ -53,17 +53,20 @@ export function routeAtTime(r: Route, t: number) {
   const i = index(r.times, t);
   return interp(r.distances, i, ratio(r.times, i, t));
 }
+export function segmentProjection(a: Point, b: Point, p: Point) {
+  const [x, y] = delta(a, b),
+    [px, py] = delta(a, p);
+  const k = clamp((x * px + y * py) / (x * x + y * y || 1), 0, 1);
+  return { k, d: Math.hypot(px - k * x, py - k * y) };
+}
 export function project(r: Route, p: Point) {
   let min = Infinity,
     at = 0,
     heading = 0;
   for (let i = 1; i < r.points.length; i++) {
     const a = r.points[i - 1],
-      b = r.points[i],
-      [x, y] = delta(a, b),
-      [px, py] = delta(a, p);
-    const k = clamp((x * px + y * py) / (x * x + y * y || 1), 0, 1);
-    const d = Math.hypot(px - k * x, py - k * y);
+      b = r.points[i];
+    const { k, d } = segmentProjection(a, b, p);
     if (d < min) {
       min = d;
       at = interp(r.distances, i - 1, k);

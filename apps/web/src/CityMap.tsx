@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import maplibre, { type GeoJSONSource, type Map as GLMap } from "maplibre-gl";
 import "maplibre-gl/dist/maplibre-gl.css";
 import {
@@ -27,6 +27,13 @@ import type {
 } from "../../../packages/protocol/src/index.ts";
 import { running } from "../../../packages/protocol/src/index.ts";
 import { km } from "./client";
+import {
+  flatProjection,
+  mapPoints,
+  trialTime,
+  TrialMarkers,
+  type TrialOverlay,
+} from "./TrialMarkers";
 const places: [string, number, number][] = [
   ["CONNAUGHT PLACE", 77.2134, 28.6329],
   ["India Gate", 77.2295, 28.6127],
@@ -172,6 +179,7 @@ function initMap(el: HTMLDivElement, light: boolean) {
 type Props = {
   route: Route;
   trip?: Trip;
+  trial?: TrialOverlay;
   hospitals: Hospital[];
   light: boolean;
   unit?: string;
@@ -182,6 +190,7 @@ const van =
 export function CityMap({
   route,
   trip: t,
+  trial,
   hospitals,
   light,
   unit,
@@ -194,7 +203,7 @@ export function CityMap({
   const [layers, show] = useState(false),
     [cells, setCells] = useState(false),
     [hosp, setHosp] = useState(true),
-    [pitch, setPitch] = useState(37),
+    [pitch, setPitch] = useState(trial ? 0 : 37),
     [tracking, follow] = useState(false);
   const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
   const hospitalsRef = useRef<Hospital[]>(hospitals);
@@ -202,23 +211,27 @@ export function CityMap({
   const selectHospitalRef = useRef(selectHospital);
   selectHospitalRef.current = selectHospital;
   const second = useRef<maplibre.Marker | null>(null);
+  const lastCorridor = useRef<{map: GLMap;s:number;extent:number}>();
   const mref = useRef<maplibre.Marker | null>(null),
-    s = t?.s ?? 0,
+    s = trial?.frame.s ?? t?.s ?? 0,
     end = length(route),
     active = t && running(t.phase);
   const routeKey = [route.points[0], route.points.at(-1), end].join("-");
   const fit = (m: GLMap, instant = false) => {
-    const b = route.points.reduce(
+    const b = mapPoints(route, trial?.frame).reduce(
       (b, p) => b.extend(p),
       new maplibre.LngLatBounds(route.points[0], route.points[0]),
     );
     const y = Math.max(28, Math.min(90, m.getContainer().clientHeight * 0.19)),
       x = Math.max(28, Math.min(90, m.getContainer().clientWidth * 0.16));
+    const portrait = m.getContainer().clientWidth < 520;
     m.fitBounds(b, {
-      padding: { top: y, bottom: y, left: x, right: x },
-      maxZoom: 15.2,
+      padding: trial
+        ? { top: 60, bottom: 64, left: 36, right: 66 }
+        : { top: y, bottom: y, left: x, right: x },
+      maxZoom: trial ? 18.6 : 15.2,
       pitch,
-      bearing: -17,
+      bearing: trial && portrait ? 0 : -17,
       duration: instant || reduced ? 0 : 650,
     });
   };
@@ -232,7 +245,10 @@ export function CityMap({
       return;
     }
     map.current = m;
-    const observer = new ResizeObserver(() => m.resize());
+    const observer = new ResizeObserver(() => {
+      m.resize();
+      if (trial && m.getSource("planned")) fit(m, true);
+    });
     observer.observe(host.current);
     m.on("dragstart", () => follow(false));
     m.on("load", () => {
@@ -404,15 +420,17 @@ export function CityMap({
       <MapPin fill="currentColor" strokeWidth={1.5} size={32} />,
     );
     pin.title = "Route destination";
-    const goal = new maplibre.Marker({ element: pin, anchor: "bottom" })
-      .setLngLat(route.points.at(-1)!)
-      .addTo(m);
+    const goal = trial
+      ? undefined
+      : new maplibre.Marker({ element: pin, anchor: "bottom" })
+          .setLngLat(route.points.at(-1)!)
+          .addTo(m);
     (m.getSource("planned") as GeoJSONSource).setData(
       data([feature(route.points)]),
     );
     return () => {
       marker.remove();
-      goal.remove();
+      goal?.remove();
       second.current?.remove();
       second.current = null;
     };
@@ -446,13 +464,19 @@ export function CityMap({
     if (t?.convoy) second.current?.setLngLat(position(route, t.convoy.s));
     mref.current?.setLngLat(p);
     mref.current?.getElement().classList.toggle("warn", !!t?.degraded);
+    const extent = trial?.frame.extent ?? (active && !t.degraded ? t.L : 0);
+    // Keep the marker smooth while avoiding worker updates for sub-metre changes.
+    if (trial) {
+      const last=lastCorridor.current;
+      if (last?.map===m && last.extent===extent && Math.abs(last.s-s)<1) return;
+      lastCorridor.current={map:m,s,extent};
+    }
     set("done", s ? [feature(slice(route, 0, s))] : []);
     set(
       "near",
-      active && !t.degraded
-        ? [feature(slice(route, s, Math.min(end, s + t.L)))]
-        : [],
+      extent ? [feature(slice(route, s, Math.min(end, s + extent)))] : [],
     );
+    if (trial) return;
     const width = t?.degraded ? 500 : t?.L || 0;
     set(
       "advance",
@@ -482,27 +506,50 @@ export function CityMap({
         bearing: m.getBearing(),
         duration: reduced ? 0 : 700,
       });
-  }, [ready, routeKey, s, t?.degraded, cells, tracking, pitch, active]);
+  }, [
+    ready,
+    routeKey,
+    s,
+    t?.degraded,
+    cells,
+    tracking,
+    pitch,
+    active,
+    trial?.frame.extent,
+  ]);
   return (
     <div className="map-wrap" data-testid="city-map">
       {fallback ? (
-        <FlatMap route={route} s={s} light={light} />
+        <FlatMap route={route} s={s} light={light} trial={trial} />
       ) : (
         <div className="map-host" ref={host} />
       )}
+      {!fallback && !!ready && map.current && trial && (
+        <TrialMarkers overlay={trial} map={map.current} />
+      )}
       <div className="map-chip glass">
-        <span className="dot good" />
-        New Delhi <span className="muted">•</span> IN
+        {trial ? (
+          <>
+            <span className="dot" /> Simulation · Sansad Marg
+          </>
+        ) : (
+          <>
+            <span className="dot good" />
+            New Delhi <span className="muted">•</span> IN
+          </>
+        )}
       </div>
       {!fallback && (
         <div className="map-ctrl">
-          <button
-            title="Map layers"
-            aria-label="Map layers"
-            onClick={() => show(!layers)}
-          >
-            <Layers3 />
-          </button>
+          {!trial && (
+            <button
+              title="Map layers"
+              aria-label="Map layers"
+              onClick={() => show(!layers)}
+            >
+              <Layers3 />
+            </button>
+          )}
           <button
             title="Toggle 3D"
             className={pitch ? "chosen" : ""}
@@ -524,16 +571,18 @@ export function CityMap({
           <button aria-label="Zoom out" onClick={() => map.current?.zoomOut()}>
             <Minus />
           </button>
-          <button
-            aria-label="Follow vehicle"
-            className={tracking ? "chosen" : ""}
-            onClick={() => {
-              follow(!tracking);
-              if (tracking && map.current) fit(map.current);
-            }}
-          >
-            <LocateFixed />
-          </button>
+          {!trial && (
+            <button
+              aria-label="Follow vehicle"
+              className={tracking ? "chosen" : ""}
+              onClick={() => {
+                follow(!tracking);
+                if (tracking && map.current) fit(map.current);
+              }}
+            >
+              <LocateFixed />
+            </button>
+          )}
           <button
             aria-label="Fit route"
             onClick={() => {
@@ -556,8 +605,27 @@ export function CityMap({
         </div>
       )}
       <div className="map-key glass">
-        <i />
-        {km(end - s)} {t ? "left" : "route"}
+        {trial ? (
+          <>
+            <i className="a2" />
+            {Math.round(Math.min(end - s, trial.frame.extent))} m corridor
+            {trial.frame.tested ? (
+              <>
+                <span className="trial-positive">
+                  ✓ {trial.frame.received} received
+                </span>
+                <span>at {trialTime(trial.frame.elapsedMs)}</span>
+              </>
+            ) : (
+              <span>· Tap a vehicle</span>
+            )}
+          </>
+        ) : (
+          <>
+            <i />
+            {km(end - s)} {t ? "left" : "route"}
+          </>
+        )}
         {active && (
           <>
             <i className="a1" />
@@ -582,14 +650,22 @@ function FlatMap({
   route,
   s,
   light,
+  trial,
 }: {
   route: Route;
   s: number;
   light: boolean;
+  trial?: TrialOverlay;
 }) {
   const ref = useRef<HTMLCanvasElement>(null),
     [features, set] = useState<any[]>([]),
     [zoom, z] = useState(1);
+  const paint=useRef<(s:number)=>void>(()=>{});
+  const current = useRef(s);
+  useLayoutEffect(()=>{
+    current.current=s;
+    paint.current(s);
+  },[s]);
   useEffect(() => {
     fetch("/map.geojson")
       .then((r) => r.json())
@@ -600,24 +676,15 @@ function FlatMap({
     const c = ref.current!,
       ctx = c.getContext("2d")!,
       palette = colors(light);
+    // Cache the city once per camera or theme change. Only the route and
+    // ambulance need to be redrawn on each frame.
+    const background=document.createElement("canvas");
     function draw() {
       c.width = c.clientWidth * 1.4;
       c.height = c.clientHeight * 1.4;
       const W = c.width,
         H = c.height;
-      const x = route.points.map((p) => p[0]),
-        y = route.points.map((p) => p[1]);
-      const scale =
-        0.76 *
-        zoom *
-        Math.min(
-          W / (Math.max(...x) - Math.min(...x)),
-          H / (Math.max(...y) - Math.min(...y)),
-        );
-      const pt = ([x1, y1]: Point): Point => [
-        W / 2 + (x1 - (Math.max(...x) + Math.min(...x)) / 2) * scale * 0.88,
-        H / 2 - (y1 - (Math.max(...y) + Math.min(...y)) / 2) * scale,
-      ];
+      const pt = flatProjection(route, W, H, zoom,trial?.frame);
       const line = (
         points: Point[],
         color: string,
@@ -647,6 +714,19 @@ function FlatMap({
       ctx.font = "16px system-ui";
       for (const [n, x, y] of places) ctx.fillText(n, ...pt([x, y]));
       line(route.points, "#508aff", 7);
+      background.width=W;
+      background.height=H;
+      background.getContext("2d")!.drawImage(c,0,0);
+      paint.current=(s:number)=>{
+        ctx.drawImage(background,0,0);
+      if (trial) {
+        line(slice(route, 0, s), "#677e9c", 7);
+        line(
+          slice(route, s, Math.min(length(route), s + trial.frame.extent)),
+          "#ffb542",
+          10,
+        );
+      }
       const [u, v] = pt(position(route, s));
       ctx.fillStyle = "#fff";
       ctx.beginPath();
@@ -654,15 +734,18 @@ function FlatMap({
       ctx.fill();
       ctx.fillStyle = "#174bee";
       ctx.fillText("✚", u - 7, v + 6);
+      };
+      paint.current(current.current);
     }
     draw();
     const resize = new ResizeObserver(draw);
     resize.observe(c);
     return () => resize.disconnect();
-  }, [features, zoom, route, s, light]);
+  }, [features, zoom, route, light, trial?.frame.extent]);
   return (
     <>
       <canvas className="map-host" ref={ref} />
+      {trial && <TrialMarkers overlay={trial} zoom={zoom} />}
       <div className="map-ctrl">
         <small>2D</small>
         <button

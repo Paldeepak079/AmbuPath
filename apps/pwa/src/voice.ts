@@ -1,5 +1,9 @@
-import type { Alert } from "../../../packages/protocol/src/index.ts";
+import {
+  isCrewAhead,
+  type Alert,
+} from "../../../packages/protocol/src/index.ts";
 const en = {
+  CREW_AHEAD: "Ambulance approaching behind you — please clear the lane",
   A1: "An ambulance is approaching. Plan to give way safely.",
   SAME: "Ambulance approaching from behind. Keep left and slow down.",
   ONCOMING: "Ambulance approaching ahead. Give way safely.",
@@ -9,6 +13,7 @@ const en = {
   CLEAR: "Ambulance no longer on your route.",
 };
 const hi: typeof en = {
+  CREW_AHEAD: "पीछे से एम्बुलेंस आ रही है — कृपया रास्ता खाली करें।",
   A1: "एम्बुलेंस आ रही है। सुरक्षित तरीके से रास्ता देने की तैयारी करें।",
   SAME: "पीछे से एम्बुलेंस आ रही है। बाईं ओर रहें और गति धीमी करें।",
   ONCOMING: "सामने से एम्बुलेंस आ रही है। सुरक्षित तरीके से रास्ता दें।",
@@ -23,6 +28,7 @@ export const packs = {
 };
 export type Language = keyof typeof packs;
 export const message = (a: Alert, lang: Language) => {
+  if (isCrewAhead(a)) return packs[lang].strings.CREW_AHEAD;
   const base = packs[lang].strings[a.stage === "A2" ? a.dir : a.stage];
   if ((a.convoyCount ?? 1) > 1 && a.stage !== "CLEAR") {
     return lang === "hi"

@@ -1,5 +1,6 @@
 import type { FastifyInstance } from "fastify";
 import type { Journeys } from "./journeys.ts";
+import { AheadChannel } from "./ahead.ts";
 import { authenticate, sessionKey, destroyPresence } from "./auth.ts";
 import { redis, db } from "./storage.ts";
 import { broadcast, decrypt, mac, vapidConfig } from "./trust.ts";
@@ -36,7 +37,8 @@ type Socket = {
   close: () => void;
 };
 
-type Peer = {
+export type Peer = {
+  presence?: { pid: string; source: string };
   ws: Socket;
   me: Viewer;
   gh5?: string;
@@ -70,6 +72,22 @@ const send = (
 
 export function realtime(app: FastifyInstance, j: Journeys) {
   const peers = new Set<Peer>();
+  const ahead = new AheadChannel(j, peers, (p, jws) =>
+    send(p, "alert.a2", { jws }),
+  );
+  function snapshot(p: Peer) {
+    const snap = j.view(p.me);
+    if (p.me.role === "AMBULANCE_CREW") {
+      for (const trip of snap.trips) {
+        const active = j.trips.find((t) => t.id === trip.id);
+        Object.assign(trip, {
+          canAlertAhead: !!active && ahead.ready(active, p),
+        });
+      }
+    }
+    send(p, "snapshot", snap, snap.provenance as Provenance);
+  }
+
   const fatigue = new Fatigue();
   const nodeId = crypto.randomUUID();
 
@@ -195,6 +213,9 @@ export function realtime(app: FastifyInstance, j: Journeys) {
   };
 
   j.clearPresence = async (t) => {
+    // A reroute also clears tracking. The encounter survives until verified
+    // exit or a different approved leg.
+    ahead.invalidate(t);
     for (const p of peers) {
       const state = p.states.get(t.leg);
       if (state && !state.cleared && state.a1) {
@@ -229,6 +250,7 @@ export function realtime(app: FastifyInstance, j: Journeys) {
 
   async function presence(p: Peer, payload: unknown) {
     if (p.mode !== "gps" || j.halted || Date.now() - p.last < 700) return;
+    p.presence = undefined;
     const data = fix.parse(payload);
     const cell = hash(data.point);
     if (
@@ -244,6 +266,7 @@ export function realtime(app: FastifyInstance, j: Journeys) {
     const now = Date.now();
     p.last = now;
     const pid = mac(p.me.id + "|" + Math.floor(now / 86400000));
+    const source = crypto.randomUUID();
     const fine = hash(data.point, 7);
     const old = await redis.get("presence:" + pid);
     if (old && JSON.parse(old).cell !== fine)
@@ -251,7 +274,7 @@ export function realtime(app: FastifyInstance, j: Journeys) {
     await redis
       .multi()
       .set("pid:" + p.me.id, pid, { EX: 20 })
-      .set("presence:" + pid, JSON.stringify({ ...data, cell: fine }), {
+      .set("presence:" + pid, JSON.stringify({ ...data, cell: fine, source }), {
         EX: 20,
       })
       .zAdd("cell7:" + fine, { score: now, value: pid })
@@ -259,10 +282,12 @@ export function realtime(app: FastifyInstance, j: Journeys) {
       .expire("cell7:" + fine, 20)
       .exec();
 
+    p.presence = { pid, source };
     let warned = false;
     for (const t of trips) {
       const q = project(t.route, data.point);
       const dir = direction(data.speed < 1.39 ? null : data.heading, q.heading);
+      ahead.observe(t, p, data, q);
       const input = {
         ...eventInput(
           t,
@@ -325,6 +350,7 @@ export function realtime(app: FastifyInstance, j: Journeys) {
       if (!hot[cell]) continue;
       const q = project(t.route, data.point);
       const dir = direction(data.speed < 1.39 ? null : data.heading, q.heading);
+      if (p.presence?.source === data.source) ahead.observe(t, p, data, q);
       const d = decide(p.states.get(t.leg) ?? fresh(), {
         ...eventInput(
           t,
@@ -375,7 +401,23 @@ export function realtime(app: FastifyInstance, j: Journeys) {
       if (peer) peers.delete(peer);
     });
     ws.on("error", () => ws.close());
-    ws.on("message", async (raw) => {
+    // A subscription/first fix can arrive while the mode consent check is pending.
+    // Preserve wire order so a late callback cannot resurrect a paused driver.
+    let inbox = Promise.resolve();
+    let queued = 0;
+    ws.on("message", (raw) => {
+      if (++queued > 32) {
+        ws.close();
+        return;
+      }
+      inbox = inbox
+        .then(() => receive(raw))
+        .finally(() => {
+          queued--;
+        });
+    });
+    async function receive(raw: { toString(): string }) {
+      if (ws.readyState !== 1) return;
       try {
         const packet = JSON.parse(raw.toString());
         if (!peer) {
@@ -395,8 +437,7 @@ export function realtime(app: FastifyInstance, j: Journeys) {
             last: 0,
           };
           peers.add(peer);
-          const snap = j.view(me);
-          send(peer, "snapshot", snap, snap.provenance as Provenance);
+          snapshot(peer);
           return;
         }
         const p = peer;
@@ -417,8 +458,10 @@ export function realtime(app: FastifyInstance, j: Journeys) {
                 running(t.phase) &&
                 !t.paused,
             );
-            if (!active) return;
+            if (!active || active.activationDevice !== p.me.device) return;
+            ahead.invalidate(active);
             await j.ingestAmbulanceFix(active, data, p.me.id);
+            ahead.track(active, p, data);
             await evaluateLiveTrip(active);
             return;
           }
@@ -427,7 +470,8 @@ export function realtime(app: FastifyInstance, j: Journeys) {
             const active = j.trips.find(
               (t) => !t.auto && t.ambulance === p.me.sub && running(t.phase),
             );
-            if (active) {
+            if (active && active.activationDevice === p.me.device) {
+              ahead.invalidate(active);
               active.degraded = st.status !== "ONLINE";
               await push();
             }
@@ -448,6 +492,8 @@ export function realtime(app: FastifyInstance, j: Journeys) {
           )
             return;
           p.mode = next;
+          p.presence = undefined;
+          p.last = 0;
           p.gh5 = undefined;
           p.states.clear();
           p.keys.clear();
@@ -469,6 +515,7 @@ export function realtime(app: FastifyInstance, j: Journeys) {
             }
         }
         if (packet.type === "civ.subscribe" && p.mode === "gps") {
+          p.presence = undefined;
           p.gh5 = z
             .string()
             .regex(/^[0-9bcdefghjkmnpqrstuvwxyz]{5}$/)
@@ -476,11 +523,17 @@ export function realtime(app: FastifyInstance, j: Journeys) {
           for (const t of j.trips.filter((t) => running(t.phase)))
             await directive(p, t);
         }
+        if (packet.type === "presence.clear" && p.mode === "gps") {
+          p.presence = undefined;
+          await destroyPresence(p.me.id);
+        }
         if (packet.type === "presence.update")
           await presence(p, packet.payload);
         if (packet.type === "civ.receipt") {
           const r = civReceiptSchema.parse(packet.payload);
-          const legId = r.leg && z.uuid().safeParse(r.leg).success ? r.leg : null;
+          if (!ahead.receipt(p, r)) return;
+          const legId =
+            r.leg && z.uuid().safeParse(r.leg).success ? r.leg : null;
           await db
             .query(
               "INSERT INTO alert_receipts(jti,leg_id,spoken,rejected,displayed_at) VALUES($1,$2,$3,$4,$5) ON CONFLICT(jti) DO UPDATE SET spoken=EXCLUDED.spoken, rejected=EXCLUDED.rejected",
@@ -497,7 +550,7 @@ export function realtime(app: FastifyInstance, j: Journeys) {
       } catch {
         ws.close();
       }
-    });
+    }
   });
 
   let frame = 0;
@@ -512,8 +565,7 @@ export function realtime(app: FastifyInstance, j: Journeys) {
         p.ws.close();
         continue;
       }
-      const snap = j.view(p.me);
-      send(p, "snapshot", snap, snap.provenance as Provenance);
+      snapshot(p);
       if (p.mode !== "off" && !j.halted)
         for (const t of j.trips.filter((t) => running(t.phase) && !t.paused)) {
           if (p.mode === "gps" || !p.keys.has(t.leg) || frame % 10 === 0)
@@ -527,5 +579,5 @@ export function realtime(app: FastifyInstance, j: Journeys) {
       if (p.me.device === id || p.me.id === id) p.ws.close();
   }
 
-  return { push, revoke, peers };
+  return { push, revoke, peers, alertAhead: ahead.notify.bind(ahead) };
 }

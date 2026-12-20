@@ -58,6 +58,8 @@ import {
   type Trip,
 } from "../../../packages/protocol/src/index.ts";
 import { assumptions } from "../../sim/src/model.ts";
+import { alertTrial, paths, trialRequest } from "../../sim/src/alert-ahead.ts";
+import { nearerStreet } from "./road-index.ts";
 
 const api = "/api/v1";
 const app = Fastify({
@@ -429,6 +431,22 @@ app.get(api + "/incidents/:id", async (req) => {
   return t;
 });
 
+app.post(api + "/incidents/:id/alert-ahead", async (req) => {
+  const t = j.find(id(req));
+  mine(req, t);
+  check(
+    req.me.device === t.activationDevice,
+    "Use the terminal that activated this leg",
+    403,
+  );
+  const { leg } = z.strictObject({ leg: z.uuid() }).parse(req.body);
+  return once(req, async () => {
+    const result = await rt.alertAhead(t, leg, req.me);
+    await audit(req.me.id, "CREW_ALERT_AHEAD", t.id, { leg, ...result });
+    return result;
+  });
+});
+
 app.get(api + "/incidents/:id/corridor", async (req) => {
   roles(req.me, "DISPATCHER", "ADMIN", "AUTHORITY_SUPERVISOR", "SIM_OPERATOR");
   const { s, L, gate, route, degraded, provenance } = j.find(id(req));
@@ -598,6 +616,25 @@ app.put(api + "/hospitals/:id/diversion", (req) =>
     return next;
   }),
 );
+
+app.post(api + "/sim/alert-ahead", async (req) => {
+  check(allowSimulation(), "Simulation disabled in production", 403);
+  roles(req.me, ...simRoles);
+  const input = trialRequest.parse(req.body);
+  const [[route], [opposite], [jaiSingh], [tolstoy]] = await Promise.all([
+    routes(...paths.route), routes(...paths.opposite),
+    routes(...paths.jaiSingh), routes(...paths.tolstoy),
+  ]);
+  check(!j.halted, "Emergency alerts disabled by supervisor");
+  const frame = alertTrial({ route, opposite, jaiSingh, tolstoy }, j.config, input, nearerStreet, Date.now());
+  if (frame.tested) {
+    await audit(req.me.id, "SIM_ALERT_AHEAD", null, {
+      provenance: frame.provenance, elapsedMs: frame.elapsedMs,
+      received: frame.received, inactive: input.inactive.length,
+    });
+  }
+  return frame;
+});
 
 app.get(api + "/sim/scenarios", async (req) => {
   check(allowSimulation(), "Simulation disabled in production", 403);

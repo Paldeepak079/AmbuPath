@@ -97,7 +97,13 @@ test("manual two-leg duty, dispatcher approval, diversion, acceptance and closur
   await expect(hosp.getByText("5/10")).toBeVisible();
   await crew.getByLabel("Complaint").selectOption("GENERAL_MEDICAL");
   await btn(crew, "Find hospitals").click();
-  await btn(crew, "Confirm & pre-alert").first().click();
+  // Routing and capacity can rank another hospital above the signed-in facility.
+  const hospitalName = await hosp.locator(".wide-page h2").innerText();
+  await crew
+    .locator(".card.stack")
+    .filter({ has: crew.getByText(hospitalName, { exact: true }) })
+    .getByRole("button", { name: "Confirm & pre-alert" })
+    .click();
   await expect(hosp.getByRole("button", { name: /Divert/ })).toBeVisible();
   await hosp.getByRole("button", { name: /Divert/ }).click();
   await expect(crew.getByText(/Excluded · Declined/)).toBeVisible();

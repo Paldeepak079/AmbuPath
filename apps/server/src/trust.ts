@@ -197,7 +197,7 @@ export async function broadcast(
     hot ? "ambupath-hot+jws" : "ambupath-alert+jws",
     signing,
     (await activeKey()).kid,
-    hot ? 30 : 60,
+    hot ? 30 : data.priority === "high" ? 5 : 60,
   );
 }
 

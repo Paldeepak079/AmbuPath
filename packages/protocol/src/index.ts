@@ -141,6 +141,13 @@ export type Route = {
   source: "OSRM";
 };
 
+export const crewAheadKey = "a2.crew-ahead.v1";
+export const isCrewAhead = (a: Alert) =>
+  a.stage === "A2" &&
+  a.dir === "SAME" &&
+  a.msgKey === crewAheadKey &&
+  a.priority === "high";
+
 export type Alert = {
   stage: Stage;
   dir: Direction;
@@ -152,6 +159,7 @@ export type Alert = {
   degraded: boolean;
   cfg: number;
   msgKey?: string;
+  priority?: "high";
   convoyCount?: number;
   provenance: "LIVE" | "SIMULATED";
 };
@@ -278,6 +286,7 @@ export type Trip = {
   signature?: string;
   nonce?: string;
   lastFixTs?: number;
+  canAlertAhead?: boolean; // Derived for the streaming crew socket only.
 };
 
 export type Viewer = {
