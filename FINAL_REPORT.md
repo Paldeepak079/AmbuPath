@@ -2,7 +2,7 @@
 
 **21 December 2026** · Local Windows verification · Base revision `78b271e`
 
-The production frontend built successfully. The simulator executed and asserted all four targeting cases. Driver opt-in reached the authenticated subscription endpoint, and PostgreSQL stored encrypted subscription data. **Delivery to a physical phone remains unverified.**
+The production frontend built successfully. The simulator executed and asserted all four targeting cases. Driver opt-in reached the authenticated subscription endpoint, and PostgreSQL stored encrypted subscription data. Phase 2 used a synthetic subscription. The subsequent [Phase 3 phone check](reports/phase-3-phone-demo.md) verified visible notifications on Android.
 
 ## Build and test results
 

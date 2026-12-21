@@ -20,6 +20,7 @@
     "load": "tsx tests/load.ts",
     "e2e": "playwright test",
     "sim": "tsx apps/sim/src/cli.ts",
+    "phone:check": "tsx tests/phone-check.ts",
     "create-staff": "tsx infra/seeds/create-staff.ts",
     "import-hospitals": "tsx infra/data/import-hospitals.ts",
     "convert-traffic": "tsx infra/data/convert-traffic-csv.ts",

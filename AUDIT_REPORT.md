@@ -21,7 +21,7 @@ The review covers driver registration, automatic A1 alerts, the crew’s forward
 
 - Automatic staged alerts use [the alert engine](packages/core/src/engine.ts). The crew’s **Alert Vehicles Ahead** action uses [a stricter GPS and road check](apps/server/src/ahead.ts). S-1 through S-4 verify the crew targeting rules.
 - The server selects drivers from live peers. A socket that fails after selection can trigger fallback. A driver already absent from the candidate set will not receive new alerts through this path.
-- A successful WebSocket queue or push-service response does not establish that a phone displayed an alert. The browser verification used a synthetic subscription. No public push service or physical phone participated.
+- A successful WebSocket queue or push-service response does not establish that a phone displayed an alert. Phase 2 used a synthetic subscription. A later [Phase 3 check](reports/phase-3-phone-demo.md) recorded the provider response and the tester’s confirmation separately on a physical phone.
 - Driver mode supports local device notifications with permission. The server flag controls Web Push, independently of that local permission.
 - The prototype uses ES256 for signed alerts and VAPID authentication. The Web Push notification contains localized text and an alert tag, while the WebSocket carries the signed alert.
 - Car display integration remains on the roadmap. The in-app dispatch workflow does not control signals or connect to an official 112/CAD feed. The corridor limits and live eligibility thresholds are unchanged.

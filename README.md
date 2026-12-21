@@ -74,6 +74,20 @@ On HTTPS or localhost, register in Driver mode with alerts and location enabled.
 
 The fallback applies to an already targeted driver when the WebSocket cannot queue an A1 alert. A disconnected driver who is no longer in the live recipient set will not receive new alerts. A2, A3, CLEAR, and crew-triggered alerts stay on WebSocket. A local notification from an open page can still appear when server push is disabled.
 
+### Test Web Push on an Android phone
+
+`pnpm phone:check` starts a separate development server on loopback with temporary PostgreSQL and Redis containers. It uses the VAPID keys from the shell or `.env` and enables push only for this run. The command sends clearly labelled test notifications to one opted-in Chrome subscription. It requires no incident, location or staff account.
+
+1. With Docker running, run `docker compose up -d osrm`, `pnpm build` and then `pnpm phone:check`. Keep that terminal open. The check expires after 30 minutes.
+2. Connect the test phone to this computer by USB and authorize debugging. In another terminal run `adb -d reverse --no-rebind tcp:43173 tcp:43173`. Open [Driver mode on the phone](http://localhost:43173/?view=driver) in Chrome. The phone needs internet access for Web Push.
+3. Uncheck **Use device GPS**, leave alerts enabled and select **Agree & enable Drive Mode**. Select **Enable driver notifications** or **Enable or refresh A1 Web Push**, then grant notification permission. Type `status` in the first terminal to confirm registration.
+4. Type `foreground` with the tab visible. Press Home on the phone and type `background`. Close the test tab without force-stopping Chrome and type `closed`. Wait for each notification before the next check. Record provider acceptance and visible notifications separately.
+5. Type `quit` to dispose of the test services. Run `adb -d reverse --remove tcp:43173` and disable USB debugging if it was enabled just for this check. Clear the test origin’s site data in Chrome to remove the browser subscription.
+
+If Chrome accepts the subscription but the banner is missing, check the notification shade and the site’s notification settings under **Android Settings → Apps → Chrome → Notifications**. On the test phone, enabling **Pop on screen** for `localhost:43173` raised its channel to High importance. Menu names vary by device. Change only the test site’s settings if needed.
+
+This checks the push provider and service worker directly. It does not test whether a disconnected driver qualifies for a new live alert. See the [90-second demo and phone results](reports/phase-3-phone-demo.md).
+
 ### Test vehicle alerts on the map
 
 Sign in as an administrator or designated simulation operator in a nonproduction environment with `ALLOW_SIMULATION=true`. Open **Operations & sim → Test vehicle alerts** or [open the simulation directly](http://localhost:4173/?view=alert-simulation). No duty assignment, real incident, GPS permission or push subscription is needed.
@@ -124,3 +138,4 @@ For the isolated crew-alert browser test, point `BASE_URL` at a disposable loopb
 - [LIMITATIONS.md](LIMITATIONS.md) — Honest prototype vs. production boundaries
 - [NOTICE.md](NOTICE.md) — OpenStreetMap (ODbL 1.0) & Lucide attributions
 - [reports/simulation-sweep.md](reports/simulation-sweep.md) — Latest recorded model-conditional parameter sweep
+- [reports/phase-3-phone-demo.md](reports/phase-3-phone-demo.md) — Android notification results and hackathon walkthrough

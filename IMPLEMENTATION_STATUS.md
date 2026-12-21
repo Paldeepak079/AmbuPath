@@ -8,6 +8,7 @@ Updated 21 December 2026. See the [verification report](FINAL_REPORT.md) and [au
 |---|---|---|
 | User phone pop-up | Implemented in the prototype | Signed A1, A2 and A3 alerts travel by WebSocket. Optional A1 Web Push fallback is **off by default**. Browser permission also permits local notifications while the app is active. |
 | Driver subscription | Implemented | A registered driver can grant permission or refresh an existing subscription. The authenticated endpoint stores it encrypted in `civilian_devices.push_endpoint_enc`. |
+| Android Web Push display | Verified on one phone | [Phase 3 tests](reports/phase-3-phone-demo.md) confirmed visible banners in the foreground, in the background and with the tab closed after the site’s Android notification channel was set to High. |
 | A1 Web Push | Opt-in | Requires `DRIVER_WEB_PUSH_ENABLED=true`, both VAPID keys, a subscription and current alerts and location consent. The server uses it when a targeted A1 cannot be queued over WebSocket. [Setup instructions](README.md#driver-notifications) |
 | Crew-triggered forward alert | Implemented | A high-priority A2 uses the active WebSocket and a short-lived signed alert. The crew sees confirmed and unconfirmed counts. |
 | Delivery records | Implemented for staged events | `alert_events.channel` records `WS` for a queued socket message, `WEB_PUSH` for a push service that accepted the request, or `NONE` if neither succeeded. Client receipts are separate. |
