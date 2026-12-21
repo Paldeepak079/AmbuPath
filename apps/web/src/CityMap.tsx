@@ -211,7 +211,7 @@ export function CityMap({
   const selectHospitalRef = useRef(selectHospital);
   selectHospitalRef.current = selectHospital;
   const second = useRef<maplibre.Marker | null>(null);
-  const lastCorridor = useRef<{map: GLMap;s:number;extent:number}>();
+  const lastCorridor = useRef<{ map: GLMap; s: number; extent: number } | null>(null);
   const mref = useRef<maplibre.Marker | null>(null),
     s = trial?.frame.s ?? t?.s ?? 0,
     end = length(route),

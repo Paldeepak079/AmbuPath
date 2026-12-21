@@ -88,6 +88,7 @@ export const civReceiptSchema = z.strictObject({
 
 export const pushSubscriptionSchema = z.strictObject({
   endpoint: z.url().max(2048),
+  expirationTime: z.number().nullable().optional(),
   keys: z.strictObject({
     p256dh: z.string().min(16).max(256),
     auth: z.string().min(8).max(128),

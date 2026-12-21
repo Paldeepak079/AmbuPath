@@ -69,20 +69,24 @@ export function Driver({
   const [permission, notify] = useState(
     "Notification" in window ? Notification.permission : "unavailable",
   );
+  const [pushSaved, setPushSaved] = useState(false);
+  const canSubscribe =
+    registered && pref.alerts && vapidKey && "serviceWorker" in navigator && "PushManager" in window;
   const hi = pref.language === "hi";
   const urgent = a && (a.stage === "A2" || a.stage === "A3");
   const crewAhead = a && isCrewAhead(a);
 
   async function enablePush() {
-    const p = await Notification.requestPermission();
+    const p = permission === "granted" ? permission : await Notification.requestPermission();
     notify(p);
-    if (p === "granted" && vapidKey && "serviceWorker" in navigator) {
+    if (p === "granted" && canSubscribe && vapidKey) {
       const reg = await navigator.serviceWorker.ready;
       const sub = await reg.pushManager.subscribe({
         userVisibleOnly: true,
         applicationServerKey: vapidKey,
       });
       await request("/civilians/me/push-subscription", sub.toJSON());
+      setPushSaved(true);
     }
   }
 
@@ -265,17 +269,20 @@ export function Driver({
           <Volume2 />
           Test voice
         </button>
-        {permission === "default" && (
+        {registered && pref.alerts && permission === "default" && (
           <button onClick={() => act(enablePush)}>
             Enable driver notifications
           </button>
         )}
         {permission === "granted" && (
           <small>
-            {vapidKey
-              ? "Web Push notifications enabled."
+            {canSubscribe && pushSaved
+              ? "A1 Web Push subscription saved."
               : "Local notifications enabled while Drive Mode is active."}
           </small>
+        )}
+        {permission === "granted" && canSubscribe && !pushSaved && (
+          <button onClick={() => act(enablePush)}>Enable or refresh A1 Web Push</button>
         )}
         <button
           className="primary"

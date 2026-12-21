@@ -93,7 +93,7 @@ docker compose restart osrm
 These cannot be downloaded as static datasets and must be connected via authorised accounts/contracts (leave empty in `.env` until provisioned; `/api/v1/provenance` reports them honestly as unconfigured):
 
 - **SMS Aggregator (`SMS_GATEWAY_URL`, `SMS_GATEWAY_API_KEY`)**: Licensed carrier gateway + DLT sender/template registration (India) and managed Android terminals for programmatic outbound SMS frames.
-- **Web Push (`VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT`)**: Generate with `web-push generate-vapid-keys` for background A1 notifications; FCM/APNs required for native apps.
+- **Web Push** is off by default. A1 fallback requires `DRIVER_WEB_PUSH_ENABLED=true`, `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, a VAPID subject, and driver opt-in. See [Driver notifications](README.md#driver-notifications) for scope and setup.
 - **CAD / ERSS-112 (`CAD_WEBHOOK_URL`)**: Official emergency dispatch integration.
 - **Hospital Information Systems (`HIS_WEBHOOK_URL`)**: Automated live bed/ICU/ventilator feeds (e.g., ABDM-compliant exchange).
 - **Government Identity Provider (`OIDC_ISSUER_URL`) & Device Attestation**: SSO/OIDC + Play Integrity / App Attest hardware verification.

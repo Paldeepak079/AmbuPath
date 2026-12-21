@@ -3,6 +3,7 @@ import { alertTrial, durationMs, movingFrame, paths, trialRequest, type TrialReq
 import { defaults, type Point, type Route } from "../packages/protocol/src/index.ts";
 import { distance, position, project } from "../packages/core/src/geo.ts";
 import { nearerStreet } from "../apps/server/src/road-index.ts";
+import { simulateDeliveryCases } from "../apps/sim/src/delivery-cases.ts";
 
 // Sampled vertices from the bundled New Delhi extract. No running OSRM needed.
 function road(points:Point[]):Route{
@@ -21,6 +22,14 @@ const run=(options:Partial<TrialRequest>={},action=defaults.action)=>
   alertTrial(roads,{...defaults,action},{...initial,...options},nearerStreet,123456);
 const recipients=(options:Partial<TrialRequest>)=>run(options).drivers.filter(d=>d.alert).map(d=>d.id);
 describe("isolated moving alert simulation",()=>{
+  test("S-1 through S-4 exercise the actual targeting filters", () => {
+    expect(simulateDeliveryCases(roads.route, defaults)).toEqual({
+      "S-1": "dropped-heading",
+      "S-2": "dropped-parallel-street",
+      "S-3": "dropped-geometry",
+      "S-4": "dropped-stale",
+    });
+  });
   test("a preview contains no alert decisions",()=>{
     const frame=run({action:"preview"});
     expect(frame.provenance).toBe("SIMULATED");

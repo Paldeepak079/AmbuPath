@@ -52,19 +52,28 @@ function drawVehicles(root: HTMLDivElement, frame: TrialFrame, map: GLMap | unde
   const anchors=frame.drivers.map(d=>screen(d.point));
   const separation=width<700?38:45;
   const bearing=map?.getBearing()??0;
+  const placed: Point[] = [ambulance];
   frame.drivers.forEach((d,i)=>{
     const [x,y]=anchors[i];
-    const approaching=d.id==="D";
-    const nearby=approaching ? [ambulance,...anchors.filter((_,j)=>i!==j)] : [ambulance];
-    let shift=0;
-    for(const [u,v] of nearby) {
-      const forward=(x-u)*-ny+(y-v)*nx;
-      const side=((x-u)*nx+(y-v)*ny)*(approaching?-1:1);
-      if(Math.hypot(x-u,y-v)<separation)
-        shift=Math.max(shift,Math.sqrt(Math.max(0,separation**2-forward**2))-side);
+    // Use the displayed centres, including earlier offsets. Each neighbour
+    // rules out an interval along the normal to the road.
+    const direction = d.id === "D" ? -1 : 1;
+    const blocked: Point[] = [];
+    for (const [u,v] of placed) {
+      const forward = (x-u)*-ny + (y-v)*nx;
+      if (Math.abs(forward) >= separation) continue;
+      const side = ((u-x)*nx + (v-y)*ny)*direction;
+      const radius = Math.sqrt(separation**2 - forward**2);
+      blocked.push([side-radius, side+radius]);
     }
-    shift*=approaching?-1:1;
+    let shift = 0;
+    for (const [start,end] of blocked.sort((a,b) => a[0]-b[0])) {
+      if (start > shift) break;
+      shift = Math.max(shift, end);
+    }
+    shift *= direction;
     const left=nx*shift, top=ny*shift;
+    placed.push([x+left,y+top]);
     const el=root.children[i] as HTMLButtonElement;
     el.style.left=x+left+"px";
     el.style.top=y+top+"px";

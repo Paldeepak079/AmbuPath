@@ -296,11 +296,13 @@ app.get("/map.geojson", async (_req, res) =>
     .send(createReadStream("infra/osrm/map.json.gz")),
 );
 
+const driverVapid = process.env.DRIVER_WEB_PUSH_ENABLED === "true" ? vapidConfig() : null;
+
 app.get(api + "/config/public", async () => ({
   appEnv: isProd() ? "production" : "development",
   allowSimulation: allowSimulation(),
   regionName: process.env.REGION_NAME || "New Delhi",
-  vapidPublicKey: vapidConfig()?.publicKey ?? null,
+  vapidPublicKey: driverVapid?.publicKey ?? null,
 }));
 
 app.get(api + "/openapi.json", async () => openApiSpec);
@@ -332,7 +334,7 @@ app.get(api + "/provenance", async () => {
   const hasLiveHospitals = j.hospitals.some((h) => h.provenance === "LIVE");
   const hasSimHospitals = j.hospitals.some((h) => h.provenance === "SIMULATED");
   const liveSms = j.smsGateway.provenance === "LIVE";
-  const hasVapid = !!vapidConfig();
+  const hasVapid = !!driverVapid;
   const hasTraffic = !!process.env.TRAFFIC_FEED_URL;
   const hasCad = !!process.env.CAD_WEBHOOK_URL;
   const hasHis = !!process.env.HIS_WEBHOOK_URL;
@@ -360,7 +362,7 @@ app.get(api + "/provenance", async () => {
     ...(!liveSms ? ["SMS gateway fallback"] : []),
   ];
   const STUBBED = [
-    ...(!hasVapid ? ["Web Push server dispatch (VAPID keys unset)"] : []),
+    ...(!hasVapid ? ["Web Push server dispatch (disabled or VAPID keys unset)"] : []),
     ...(!hasCad ? ["External CAD / 112 dispatch"] : []),
     ...(!hasHis ? ["External HIS hospital feed"] : []),
     ...(!hasIdp ? ["Government SSO / OIDC & attestation"] : []),

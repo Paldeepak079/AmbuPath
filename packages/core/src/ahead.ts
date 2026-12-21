@@ -11,24 +11,28 @@ export const freshAhead = (ts: number, now: number) =>
   now - ts >= -1000 && now - ts < 8000;
 
 function checkFix(route: Route, fix: Fix, now: number) {
-  if (
-    !freshAhead(fix.ts, now) ||
-    fix.accuracy > 10 ||
-    fix.heading == null ||
-    fix.speed < 1.39
-  )
-    return "Unreliable GPS" as const;
+  if (!freshAhead(fix.ts, now))
+    return { reason: "Unreliable GPS", code: "dropped-stale" } as const;
+  if (fix.accuracy > 10)
+    return { reason: "Unreliable GPS", code: "dropped-accuracy" } as const;
+  if (fix.heading == null)
+    return { reason: "Unreliable GPS", code: "dropped-heading" } as const;
+  if (fix.speed < 1.39)
+    return { reason: "Unreliable GPS", code: "dropped-speed" } as const;
   const q = project(route, fix.point);
   const error = Math.abs(((fix.heading - q.heading + 540) % 360) - 180);
-  if (error >= 135 && q.lateral <= 15) return "Opposite direction" as const;
-  if (q.lateral > 7 || q.at >= length(route)) return "Off route" as const;
-  if (error > 30) return "Heading mismatch" as const;
+  if (error >= 135 && q.lateral <= 15)
+    return { reason: "Opposite direction", code: "dropped-heading" } as const;
+  if (q.lateral > 7 || q.at >= length(route))
+    return { reason: "Off route", code: "dropped-geometry" } as const;
+  if (error > 30)
+    return { reason: "Heading mismatch", code: "dropped-heading" } as const;
   return { at: q.at, lateral: q.lateral, accuracy: fix.accuracy, ts: fix.ts };
 }
 
 export function forwardMatch(route: Route, fix: Fix, now: number) {
   const result = checkFix(route, fix, now);
-  return typeof result === "string" ? null : result;
+  return "reason" in result ? null : result;
 }
 
 export type RouteMatch = NonNullable<ReturnType<typeof forwardMatch>>;
@@ -54,7 +58,7 @@ export function evaluateAhead(
   nearerStreet: (point: Fix["point"], lateral: number) => boolean,
 ) {
   const driver = checkFix(route, fix, now);
-  if (typeof driver === "string") return { reason: driver, gap: null };
+  if ("reason" in driver) return { ...driver, gap: null };
   const gap = aheadGap(origin, driver, extent);
   if (!gap) {
     const reason =
@@ -63,11 +67,12 @@ export function evaluateAhead(
         : driver.at - origin.at > extent
           ? "Out of range"
           : "Position uncertain";
-    return { reason, gap: null };
+    const code = driver.at <= origin.at ? "dropped-behind" : "dropped-geometry";
+    return { reason, code, gap: null } as const;
   }
   if (nearerStreet(fix.point, driver.lateral))
-    return { reason: "Off route", gap: null };
-  return { reason: null, gap };
+    return { reason: "Off route", code: "dropped-parallel-street", gap: null } as const;
+  return { reason: null, code: null, gap };
 }
 
 export function aheadAlert(

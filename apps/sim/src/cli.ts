@@ -6,9 +6,19 @@ import {
 } from "../../../packages/protocol/src/index.ts";
 import { measure, loadSample } from "./experiments.ts";
 import { assumptions } from "./model.ts";
+import { paths } from "./alert-ahead.ts";
+import { simulateDeliveryCases } from "./delivery-cases.ts";
 import { writeFileSync, mkdirSync } from "node:fs";
 import { strict as assert } from "node:assert";
 const [route] = await routes(base, scenes[0].point);
+const [trialRoute] = await routes(...paths.route);
+const deliveryCases = simulateDeliveryCases(trialRoute, defaults);
+assert.deepEqual(deliveryCases, {
+  "S-1": "dropped-heading",
+  "S-2": "dropped-parallel-street",
+  "S-3": "dropped-geometry",
+  "S-4": "dropped-stale",
+});
 const seed = Number(process.env.SEED || 42);
 const reports = [1, 2, 3, 4, 6, 7, 8, 14, 15].map((n) => {
   const a = measure(route, n, seed, "AMBUPATH"),
@@ -39,6 +49,7 @@ const report = {
   seed,
   assumptions,
   config: defaults,
+  deliveryCases,
   reports,
   load,
   sweeps,
@@ -46,6 +57,7 @@ const report = {
 mkdirSync(".artifacts", { recursive: true });
 writeFileSync(".artifacts/scenarios.json", JSON.stringify(report, null, 2));
 console.log(report.notice);
+for (const [id, code] of Object.entries(deliveryCases)) console.log(`${id}: ${code}`);
 console.table(
   reports.map(
     ({

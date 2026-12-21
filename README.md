@@ -66,14 +66,22 @@ The server compares both headings with the local bearings of the active route. I
 
 Delivery uses the active authenticated WebSocket. The driver sees the urgent message in English or Hindi, with optional foreground speech and a local device notification if permission is granted. This action has no SMS, queued Web Push or simulation broadcast fallback. It works on the single application instance hosting the crew and driver connections. Repeat taps are suppressed until reliable samples show an exit for at least three seconds followed by re-entry. Encounter state is held in server memory.
 
+### Driver notifications
+
+Signed alerts use WebSocket. For an optional A1 fallback, set `DRIVER_WEB_PUSH_ENABLED=true` and configure `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, and `VAPID_SUBJECT` in the server environment. Docker Compose passes these through from `.env`. Restart the server after changing them. The flag defaults to `false`.
+
+On HTTPS or localhost, register in Driver mode with alerts and location enabled. Select **Enable driver notifications** and grant permission. If permission is already granted, use **Enable or refresh A1 Web Push**. **View stored data** shows whether the server has saved the subscription.
+
+The fallback applies to an already targeted driver when the WebSocket cannot queue an A1 alert. A disconnected driver who is no longer in the live recipient set will not receive new alerts. A2, A3, CLEAR, and crew-triggered alerts stay on WebSocket. A local notification from an open page can still appear when server push is disabled.
+
 ### Test vehicle alerts on the map
 
 Sign in as an administrator or designated simulation operator in a nonproduction environment with `ALLOW_SIMULATION=true`. Open **Operations & sim → Test vehicle alerts** or [open the simulation directly](http://localhost:4173/?view=alert-simulation). No duty assignment, real incident, GPS permission or push subscription is needed.
 
-1. Keep **Before junction** selected and press **Alert Vehicles Ahead**. Seven virtual drivers are placed on and near Sansad Marg in New Delhi. The amber line marks the forward corridor.
+1. Press **Reset** to pause at 00:00, then press **Alert Vehicles Ahead**. Seven virtual drivers are placed on and near Sansad Marg in New Delhi. The amber line marks the forward corridor.
 2. A and B receive the alert. C is behind, D is oncoming, E and F are on side streets, and G is beyond the corridor. Green checks mark recipients. Select any marker or row to see the alert in English or Hindi or the exclusion reason.
-3. Switch **Driver Mode** off for A and run the test again. Only B should receive it. Select **After junction** and run again. The ambulance has passed A and B, and G is now in range.
-4. **Replay test** repeats the current snapshot as a fresh trial. **Reset** restores the initial positions and enables all seven drivers. **Operations** returns to your existing workspace.
+3. Turn off **Driver Mode** for B and press **Alert Vehicles Ahead** again. A has already received the alert, so there are no new recipients. Select **Replay traffic**, pause near the start, and send again. Only A should receive it.
+4. Drag **Simulation time** to 00:40 and send again. The ambulance has passed A and B, and G is now in range. **Reset** restores the initial positions and enables all seven drivers. **Operations** returns to your workspace.
 
 The simulation evaluates the same heading, primary route, mapped street and adaptive distance rules as the crew action. Results are modeled eligibility for virtual vehicles. No real devices receive messages and no delivery receipts, fleet assignments or incidents are created. Running a test writes an aggregate simulation audit event.
 
@@ -84,7 +92,7 @@ pnpm typecheck          # TypeScript strict check
 pnpm lint               # ESLint across apps, packages, tests
 pnpm test               # Vitest unit, property, crypto & SMS vector tests
 pnpm build              # Production Vite frontend build
-pnpm sim                # Deterministic simulation benchmark & parameter sweep
+pnpm sim                # S-1 through S-4, deterministic benchmark and parameter sweep
 ```
 
 Live-stack verification (requires running Compose stack + `TEST_EMAIL_DOMAIN`, `TEST_STAFF_PASSWORD`, `TEST_STAFF_TOTP_SECRET`):
@@ -96,6 +104,8 @@ pnpm e2e                # Playwright E2E + visual + WCAG 2.2 AA accessibility ch
 ```
 
 ---
+
+`pnpm sim` requires local OSRM. Start it with `docker compose up -d osrm` and wait for port 55000 to respond, or set `OSRM_URL` to your own instance. The CLI asserts the four targeting results and writes them to `.artifacts/scenarios.json` under `deliveryCases`.
 
 For the isolated crew-alert browser test, point `BASE_URL` at a disposable loopback stack with simulation fixtures enabled and outbound integrations disabled. Set the three test credential variables above and `TEST_AHEAD_ISOLATED=1`, then run `pnpm exec playwright test tests/ahead.e2e.ts`. It creates an approved test incident, supplies synthetic GPS and stubs the notification surface.
 

@@ -56,7 +56,8 @@ const send = (
   payload: object,
   provenance: Provenance = "LIVE",
 ) => {
-  if (p.ws.readyState === 1 && p.ws.bufferedAmount < 2_000_000)
+  if (p.ws.readyState !== 1 || p.ws.bufferedAmount >= 2_000_000) return false;
+  try {
     p.ws.send(
       JSON.stringify({
         v: 1,
@@ -68,6 +69,10 @@ const send = (
         payload,
       }),
     );
+    return true;
+  } catch {
+    return false;
+  }
 };
 
 export function realtime(app: FastifyInstance, j: Journeys) {
@@ -151,27 +156,38 @@ export function realtime(app: FastifyInstance, j: Journeys) {
 
   async function fanoutLocal(t: Trip, a: Alert, recipient?: string) {
     const jws = await broadcast({ ...a, provenance: t.provenance });
+    let queued = false;
     for (const p of peers) {
       if (
         p.me.role === "CIVILIAN_DEVICE" &&
         (recipient ? recipient === p.me.id : p.mode === "virtual")
       ) {
         if (!p.keys.has(t.leg)) await directive(p, t);
-        send(p, "alert." + a.stage.toLowerCase(), { jws }, t.provenance);
+        if (send(p, "alert." + a.stage.toLowerCase(), { jws }, t.provenance))
+          queued = true;
       }
     }
+    return queued;
   }
 
   async function pushAdvance(recipientId: string, a: Alert) {
-    if (a.stage !== "A1" || !vapidConfig()) return;
+    if (
+      process.env.DRIVER_WEB_PUSH_ENABLED !== "true" ||
+      a.stage !== "A1" ||
+      !vapidConfig()
+    ) return false;
     try {
       const row = (
         await db.query(
-          "SELECT push_endpoint_enc, locale FROM civilian_devices WHERE id=$1 AND push_endpoint_enc IS NOT NULL",
+          `SELECT push_endpoint_enc, locale FROM civilian_devices
+           WHERE id=$1 AND push_endpoint_enc IS NOT NULL AND EXISTS (
+             SELECT 1 FROM consents WHERE civilian_device_id=$1
+             AND withdrawn_at IS NULL AND 'alerts'=ANY(scopes) AND 'location'=ANY(scopes)
+           )`,
           [recipientId],
         )
       ).rows[0];
-      if (!row?.push_endpoint_enc) return;
+      if (!row?.push_endpoint_enc) return false;
       const sub = JSON.parse(
         decrypt(row.push_endpoint_enc),
       ) as StoredPushSubscription;
@@ -184,20 +200,45 @@ export function realtime(app: FastifyInstance, j: Journeys) {
           : hi
             ? "एम्बुलेंस आ रही है। सुरक्षित तरीके से रास्ता देने की तैयारी करें।"
             : "Ambulance approaching on your route. Plan to give way safely.";
-      await sendWebPush(sub, {
+      const result = await sendWebPush(sub, {
         title: "AmbuPath Alert",
         body,
         leg: a.leg,
         stage: a.stage,
         tag: a.leg,
       });
-    } catch {}
+      return result.sent;
+    } catch {
+      return false;
+    }
   }
 
-  j.emit = async (t, a, recipient) => {
-    await fanoutLocal(t, a, recipient);
-    if (recipient) void pushAdvance(recipient, a);
-    if (process.env.REDIS_PUBSUB === "true" && redis.isReady && !recipient) {
+  async function emit(
+    t: Trip,
+    a: Alert,
+    recipient?: string,
+    presence?: { pid: string; cell: string },
+  ) {
+    const queued = await fanoutLocal(t, a, recipient);
+    if (recipient) {
+      const record = async (channel: "WS" | "WEB_PUSH" | "NONE") => {
+        if (!presence || !a.leg) return;
+        await db.query(
+          `INSERT INTO alert_events(leg_id,stage,recipient_tag,cell_gh6,ttr_at_send_s,
+            corridor_len_m,amb_speed_kmh,channel,degraded,decided_at,config_version,provenance)
+           VALUES($1,$2,decode($3,'hex'),$4,$5,$6,$7,$8,$9,now(),$10,$11)`,
+          [
+            a.leg, a.stage, mac(a.leg + ":" + presence.pid), presence.cell, a.ttr,
+            a.L, t.v * 3.6, channel, a.degraded, a.cfg, a.provenance,
+          ],
+        ).catch(() => {});
+      };
+      if (queued) await record("WS");
+      // A slow push provider must never delay the next urgent socket alert.
+      else void pushAdvance(recipient, a).then((sent) => record(sent ? "WEB_PUSH" : "NONE"));
+      return;
+    }
+    if (process.env.REDIS_PUBSUB === "true" && redis.isReady) {
       await redis
         .publish(
           "ap:alerts",
@@ -210,7 +251,8 @@ export function realtime(app: FastifyInstance, j: Journeys) {
         )
         .catch(() => {});
     }
-  };
+  }
+  j.emit = emit;
 
   j.clearPresence = async (t) => {
     // A reroute also clears tracking. The encounter survives until verified
@@ -310,26 +352,7 @@ export function realtime(app: FastifyInstance, j: Journeys) {
           trips.length > 1 && a.stage !== "CLEAR"
             ? { ...a, convoyCount: trips.length }
             : a;
-        await j.emit(t, enriched, p.me.id);
-        if (t.leg) {
-          await db
-            .query(
-              "INSERT INTO alert_events(leg_id,stage,recipient_tag,cell_gh6,ttr_at_send_s,corridor_len_m,amb_speed_kmh,channel,degraded,decided_at,config_version,provenance) VALUES($1,$2,decode($3,'hex'),$4,$5,$6,$7,'WS',$8,now(),$9,$10)",
-              [
-                t.leg,
-                a.stage,
-                mac(t.leg + ":" + pid),
-                cell,
-                a.ttr,
-                a.L,
-                t.v * 3.6,
-                a.degraded,
-                j.config.version,
-                t.provenance,
-              ],
-            )
-            .catch(() => {});
-        }
+        await emit(t, enriched, p.me.id, { pid, cell });
       }
       if (d.events.length) warned = true;
     }
@@ -367,26 +390,7 @@ export function realtime(app: FastifyInstance, j: Journeys) {
       for (const a of d.events) {
         if (a.stage === "A1" && !fatigue.allow(pid, t.leg, Date.now() / 1000, 1))
           continue;
-        await j.emit(t, a, p.me.id);
-        if (t.leg) {
-          await db
-            .query(
-              "INSERT INTO alert_events(leg_id,stage,recipient_tag,cell_gh6,ttr_at_send_s,corridor_len_m,amb_speed_kmh,channel,degraded,decided_at,config_version,provenance) VALUES($1,$2,decode($3,'hex'),$4,$5,$6,$7,'WS',$8,now(),$9,$10)",
-              [
-                t.leg,
-                a.stage,
-                mac(t.leg + ":" + pid),
-                cell,
-                a.ttr,
-                a.L,
-                t.v * 3.6,
-                a.degraded,
-                j.config.version,
-                t.provenance,
-              ],
-            )
-            .catch(() => {});
-        }
+        await emit(t, a, p.me.id, { pid, cell });
       }
     }
   }

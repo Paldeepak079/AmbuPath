@@ -117,6 +117,23 @@ const civil = await call("/civilians/register", "", {
   location: true,
   language: "en",
 });
+const subscription = {
+  endpoint: "https://push.example.invalid/ambupath-test",
+  expirationTime: null,
+  keys: { p256dh: "synthetic-public-key", auth: "synthetic-auth" },
+};
+const registerPush = "/civilians/me/push-subscription";
+await call(registerPush, "", subscription, "POST", 401);
+await call(registerPush, adminToken, subscription, "POST", 403);
+await call(registerPush, civil.token, subscription);
+const stored = await db.query(
+  "SELECT push_endpoint_enc FROM civilian_devices WHERE id=$1",
+  [civil.me.id],
+);
+const encrypted = stored.rows[0].push_endpoint_enc;
+assert.ok(Buffer.isBuffer(encrypted) && encrypted.length > 0);
+assert.equal(encrypted.includes(subscription.endpoint), false);
+assert.equal((await call("/civilians/me/data", civil.token)).push_enabled, true);
 const pidKey = "pid:" + civil.me.id;
 const sim = await call("/sim/runs", adminToken, { scenario: 7, seed: 22 });
 const ws = new WebSocket(host.replace(/^http/, "ws") + "/ws/v1");

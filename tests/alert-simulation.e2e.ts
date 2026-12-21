@@ -59,6 +59,8 @@ test.describe("simulated vehicle alerts", () => {
   test("map markers, reasons, Driver Mode, replay, moving the ambulance and reset", async ({
     page,
   }) => {
+    // Keep the clock at the start until we explicitly replay or seek.
+    await page.emulateMedia({ reducedMotion: "reduce" });
     const errors: string[] = [];
     page.on("pageerror", (err) => errors.push(err.message));
     const calls: string[] = [];
@@ -92,26 +94,31 @@ test.describe("simulated vehicle alerts", () => {
     await page.getByRole("switch", { name: "Driver Mode" }).click();
     await expect(target(page, "B")).toHaveAttribute("data-result", "Off");
     await button(page, "Alert Vehicles Ahead").click();
+    await expect(page.getByText("0 of 7 received", { exact: true })).toBeVisible();
+    await expect(target(page, "A")).toHaveAttribute("data-result", "Prior");
+    await expect(page.locator(".trial-list")).toContainText("Driver Mode off");
+    await button(page, "Replay traffic").click();
+    await button(page, "Pause traffic").click();
+    await expect(page.locator(".trial-detail")).toHaveCount(0);
+    await button(page, "Alert Vehicles Ahead").click();
     await expect(
       page.getByText("1 of 7 received", { exact: true }),
     ).toBeVisible();
+    await expect(target(page, "A")).toHaveAttribute("data-result", "Received");
     await expect(page.locator(".trial-list")).toContainText("Driver Mode off");
     await target(page, "D").click();
     await expect(page.locator(".trial-detail")).toContainText(
       "Opposite direction",
     );
-    await button(page, "Replay test").click();
-    await expect(page.locator(".trial-detail")).toHaveCount(0);
-    await button(page, "After junction").click();
+    const clock = page.getByRole("slider", { name: "Simulation time" });
+    await clock.press("End");
+    await expect(clock).toHaveValue("40000");
     await button(page, "Alert Vehicles Ahead").click();
     await expect(target(page, "G")).toHaveAttribute("data-result", "Received");
     await expect(target(page, "A")).toHaveAttribute("data-result", "Excluded");
     await button(page, "Reset").click();
     await expect(page.locator(".trial-pin[data-result=Ready]")).toHaveCount(7);
-    await expect(button(page, "Before junction")).toHaveAttribute(
-      "aria-pressed",
-      "true",
-    );
+    await expect(clock).toHaveValue("0");
     await button(page, "Operations").click();
     await expect(page.locator(".alert-trial")).toHaveCount(0);
     expect(errors).toEqual([]);
